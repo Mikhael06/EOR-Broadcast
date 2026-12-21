@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>EOR IMSA Invitational — 4-Class Director Console</title>
+<style>
+  :root {
+    --bg: #0e1015;
+    --panel: #161a23;
+    --panel2: #1d2230;
+    --border: #2a3142;
+    --accent: #E84A10;
+    --accent-lt: #F58401;
+    --crimson: #E51B24;
+    --green: #22c55e;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Bahnschrift', 'Segoe UI', Arial, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; background: #0a0c10; border-bottom: 2px solid #2563eb;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img { height: 32px; object-fit: contain; }
+  .brand h1 { font-size: 20px; font-weight: 900; letter-spacing: 1.5px; font-style: italic; }
+  .brand h1 span { color: #60a5fa; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 20px; font-size: 13px; font-weight: 800; letter-spacing: 1px;
+    background: #1f2937; color: #cbd5e1;
+  }
+  .status-pill.live { background: #14532d; color: #86efac; }
+  .status-pill.demo { background: #78350f; color: #fde68a; }
+  .status-pill .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+
+  .obs-box { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .obs-box code {
+    background: #1d2230; padding: 5px 10px; border-radius: 4px;
+    color: #93c5fd; font-size: 13px; border: 1px solid var(--border);
+  }
+
+  main {
+    display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px;
+    padding: 14px 18px; flex: 1; max-height: calc(100vh - 60px); overflow: hidden;
+  }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 800; letter-spacing: 1.6px; color: #93c5fd;
+    text-transform: uppercase; display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    background: var(--panel2); color: #e2e8f0; border: 1px solid #333c50;
+    padding: 7px 11px; border-radius: 5px; cursor: pointer; font-family: inherit;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.6px; transition: 0.12s;
+  }
+  button:hover { background: #2a3244; border-color: #4a5772; }
+  button.active { background: var(--accent); border-color: var(--accent-lt); color: #fff; }
+  button.active-blue { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
+  button.active-green { background: #15803d; border-color: #4ade80; color: #fff; }
+  button.active-red { background: var(--crimson); border-color: #ff6b72; color: #fff; }
+  button.active-yel { background: #eab308; border-color: #fde047; color: #111; }
+  button.active-dark { background: #141418; border-color: #e4e4e7; color: #fff; }
+  button.big { padding: 10px 12px; font-size: 13px; flex: 1; min-width: 105px; }
+
+  .timing-wrap { flex: 1; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; user-select: none; }
+  thead th {
+    position: sticky; top: 0; background: #10131a; color: var(--muted);
+    font-size: 11px; letter-spacing: 1px; text-align: left; padding: 7px 7px; border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid #1f2533; cursor: pointer; transition: background 0.1s; }
+  tbody tr:hover { background: #262f42; }
+  tbody tr.followed { background: rgba(37, 99, 235, 0.28); border-left: 3px solid #60a5fa; }
+  tbody tr.followed:hover { background: rgba(37, 99, 235, 0.38); }
+  tbody td { padding: 6px 7px; }
+  .cls-tag {
+    display: inline-block; padding: 2px 6px; border-radius: 3px;
+    font-size: 10px; font-weight: 900; font-style: italic; letter-spacing: 0.5px; color: #fff; white-space: nowrap;
+  }
+  .pill-pit { background: var(--crimson); color: #fff; font-size: 10px; font-weight: 900; padding: 2px 5px; border-radius: 3px; white-space: nowrap; }
+  .pill-tow { background: #f59e0b; color: #09090b; font-size: 10px; font-weight: 900; padding: 2px 5px; border-radius: 3px; white-space: nowrap; }
+  .pill-fl  { background: #8b2be2; color: #fff; font-size: 10px; font-weight: 900; padding: 2px 5px; border-radius: 3px; }
+  .pill-out { color: #94a3b8; font-size: 11px; font-weight: 700; }
+  .drv-name-meatball {
+    color: #fb923c; background: rgba(249, 115, 22, 0.22);
+    padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(251, 146, 60, 0.55);
+    display: inline-block;
+  }
+  .drv-name-caution {
+    color: #fde047; background: rgba(234, 179, 8, 0.22);
+    padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(250, 204, 21, 0.55);
+    display: inline-block;
+  }
+
+  .monitor-box {
+    position: relative; width: 100%; aspect-ratio: 16 / 9;
+    background: linear-gradient(180deg, #1b2230 0%, #242a35 45%, #16191f 100%);
+    border-radius: 6px; overflow: hidden; border: 1px solid var(--border);
+  }
+  .monitor-box iframe { width: 100%; height: 100%; border: none; pointer-events: none; }
+  .scroll-right { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <a href="/" style="text-decoration:none;background:#1d2230;border:1px solid #333c50;color:#cbd5e1;padding:6px 10px;border-radius:5px;font-size:12px;font-weight:800;letter-spacing:0.8px;">◀ HUB</a>
+    <img src="/assets/png/icons/imsa_invitational_logo.png" alt="EOR IMSA Invitational" style="height:38px;" />
+    <h1>DIRECTOR</h1>
+    <span class="status-pill demo" id="status-pill"><i class="dot"></i><span id="status-txt">CONNECTING...</span></span>
+  </div>
+
+  <div class="obs-box">
+    <span style="color:var(--muted);font-weight:700;">IMSA OBS SOURCE (2560×1440):</span>
+    <code id="obs-url">http://127.0.0.1:8080/imsa/overlay</code>
+    <button onclick="copyObsUrl(this)">Copy URL</button>
+    <button onclick="window.open('/imsa/overlay','_blank')">Open Overlay</button>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT COLUMN: 4-CLASS LIVE TIMING & 1-CLICK CAMERA SWITCHING -->
+  <div class="col">
+    <div class="card" style="flex:1;overflow:hidden;">
+      <div class="card-title">
+        <span>4-CLASS LIVE TIMING &amp; CAMERA FOCUS <span id="sess-summary" style="color:#fff;margin-left:10px;"></span></span>
+        <div class="btn-row" id="grp-source">
+          <button data-val="AUTO" onclick="ctrl({sourceMode:'AUTO'})">Auto</button>
+          <button data-val="LIVE" onclick="ctrl({sourceMode:'LIVE'})">iRacing Only</button>
+          <button data-val="DEMO" onclick="ctrl({sourceMode:'DEMO'})">Demo 4-Class</button>
+        </div>
+      </div>
+
+      <!-- Table Quick Class Filter + Live Camera Groups -->
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div class="btn-row" id="tbl-cls-filter">
+          <span style="font-size:11px;color:var(--muted);font-weight:800;align-self:center;">VIEW:</span>
+          <button class="active-blue" data-cf="ALL"     onclick="setTableFilter('ALL')">All (4 Classes)</button>
+          <button data-cf="GTP"     onclick="setTableFilter('GTP')">GTP</button>
+          <button data-cf="LMP2"    onclick="setTableFilter('LMP2')">LMP2</button>
+          <button data-cf="GTD PRO" onclick="setTableFilter('GTD PRO')">GTD PRO</button>
+          <button data-cf="GTD"     onclick="setTableFilter('GTD')">GTD</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:11px;color:var(--muted);font-weight:800;letter-spacing:1px;">CAMERA:</span>
+        <div class="btn-row" id="cam-groups"></div>
+      </div>
+
+      <div class="timing-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>CLS</th><th>POS</th><th>#</th><th>DRIVER</th><th>CLS INT</th><th>CLS GAP</th><th>BEST</th><th>PITS</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="timing-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: LIVE MONITOR + 4-CLASS BROADCAST CONTROLS -->
+  <div class="col">
+    <div class="scroll-right">
+      <div class="card" style="padding:8px;">
+        <div class="card-title">
+          <span>IMSA LIVE PROGRAM MONITOR</span>
+          <span style="color:var(--muted);font-size:11px;">Synced 1-to-1 with /imsa/overlay</span>
+        </div>
+        <div class="monitor-box">
+          <iframe id="live-preview-frame" src="/imsa/overlay?embed=1" title="Live IMSA Overlay Preview"></iframe>
+        </div>
+      </div>
+
+      <!-- 4-Class Tower View & Filter -->
+      <div class="card">
+        <div class="card-title"><span>TOWER CLASS MODE &amp; DATA</span></div>
+        <div class="btn-row" id="grp-classfilter">
+          <button data-val="ALL"     onclick="ctrl({classFilter:'ALL'})">All 4 Classes Stack</button>
+          <button data-val="GTP"     onclick="ctrl({classFilter:'GTP'})">GTP Only</button>
+          <button data-val="LMP2"    onclick="ctrl({classFilter:'LMP2'})">LMP2 Only</button>
+          <button data-val="GTD PRO" onclick="ctrl({classFilter:'GTD PRO'})">GTD PRO Only</button>
+          <button data-val="GTD"     onclick="ctrl({classFilter:'GTD'})">GTD Only</button>
+        </div>
+        <div class="btn-row" id="grp-col">
+          <button data-val="INTERVAL" onclick="ctrl({colMode:'INTERVAL'})">Class Interval</button>
+          <button data-val="GAP"      onclick="ctrl({colMode:'GAP'})">Class Gap</button>
+          <button data-val="LASTLAP"  onclick="ctrl({colMode:'LASTLAP'})">Last Lap</button>
+          <button data-val="BESTLAP"  onclick="ctrl({colMode:'BESTLAP'})">Best Lap</button>
+          <button data-val="PITS"     onclick="ctrl({colMode:'PITS'})">Pit Stops</button>
+        </div>
+        <div class="btn-row">
+          <button onclick="ctrl({pageDelta:-1})">◀ Prev Page</button>
+          <button onclick="ctrl({pageDelta:1})">Next Page ▶</button>
+          <button id="btn-autopage" onclick="toggleAutoPage()">Auto-Page: ON</button>
+          <span style="width:10px;"></span>
+          <button id="btn-ic-mfg" onclick="ctrl({towerIcon:'MFG'})">Col: Mfg Logo</button>
+          <button id="btn-ic-num" onclick="ctrl({towerIcon:'CARNUM'})">Col: Car #</button>
+        </div>
+      </div>
+
+      <!-- Full-Screen Boards (Per-Class 1-Click Breakdown!) -->
+      <div class="card">
+        <div class="card-title"><span>FULL-SCREEN BOARDS (PER-CLASS 1-CLICK)</span></div>
+        <div class="btn-row" id="grp-board-top">
+          <button class="big" data-board="NONE"  onclick="ctrl({board:'NONE'})">LIVE TRACK (CLOSE)</button>
+          <button class="big" data-board="TRACK" onclick="ctrl({board:'TRACK', boardClass:'ALL'})">TRACK &amp; WEATHER</button>
+        </div>
+        <div style="display:grid;grid-template-columns:92px repeat(4, 1fr);gap:6px;align-items:center;" id="grp-board-matrix">
+          <span style="font-size:11px;color:var(--muted);font-weight:800;letter-spacing:0.8px;">GRID:</span>
+          <button data-board="GRID" data-cls="GTP"     onclick="ctrl({board:'GRID', boardClass:'GTP'})">GTP</button>
+          <button data-board="GRID" data-cls="LMP2"    onclick="ctrl({board:'GRID', boardClass:'LMP2'})">LMP2</button>
+          <button data-board="GRID" data-cls="GTD PRO" onclick="ctrl({board:'GRID', boardClass:'GTD PRO'})">GTD PRO</button>
+          <button data-board="GRID" data-cls="GTD"     onclick="ctrl({board:'GRID', boardClass:'GTD'})">GTD</button>
+
+          <span style="font-size:11px;color:var(--muted);font-weight:800;letter-spacing:0.8px;">RESULTS:</span>
+          <button data-board="RESULTS" data-cls="GTP"     onclick="ctrl({board:'RESULTS', boardClass:'GTP'})">GTP</button>
+          <button data-board="RESULTS" data-cls="LMP2"    onclick="ctrl({board:'RESULTS', boardClass:'LMP2'})">LMP2</button>
+          <button data-board="RESULTS" data-cls="GTD PRO" onclick="ctrl({board:'RESULTS', boardClass:'GTD PRO'})">GTD PRO</button>
+          <button data-board="RESULTS" data-cls="GTD"     onclick="ctrl({board:'RESULTS', boardClass:'GTD'})">GTD</button>
+
+          <span style="font-size:11px;color:var(--muted);font-weight:800;letter-spacing:0.8px;">STANDINGS:</span>
+          <button data-board="STANDINGS" data-cls="GTP"     onclick="ctrl({board:'STANDINGS', boardClass:'GTP'})">GTP</button>
+          <button data-board="STANDINGS" data-cls="LMP2"    onclick="ctrl({board:'STANDINGS', boardClass:'LMP2'})">LMP2</button>
+          <button data-board="STANDINGS" data-cls="GTD PRO" onclick="ctrl({board:'STANDINGS', boardClass:'GTD PRO'})">GTD PRO</button>
+          <button data-board="STANDINGS" data-cls="GTD"     onclick="ctrl({board:'STANDINGS', boardClass:'GTD'})">GTD</button>
+        </div>
+      </div>
+
+      <!-- Live Overlay Widgets -->
+      <div class="card">
+        <div class="card-title"><span>LIVE OVERLAY WIDGETS</span></div>
+        <div class="btn-row" id="grp-widgets">
+          <button data-w="tower"      onclick="ctrl({toggleWidget:'tower'})">Timing Tower</button>
+          <button data-w="driverCard" onclick="ctrl({toggleWidget:'driverCard'})">Driver Card</button>
+          <button data-w="battleBox"  onclick="ctrl({toggleWidget:'battleBox'})">Battle Box</button>
+          <button data-w="pitPopup"   onclick="ctrl({toggleWidget:'pitPopup'})">Pit Exit Popups</button>
+          <button data-w="sponsor"    onclick="ctrl({toggleWidget:'sponsor'})">Sponsor Card</button>
+          <button data-w="ticker"     onclick="ctrl({toggleWidget:'ticker'})">Bottom Ticker</button>
+          <button class="active-red"  onclick="ctrl({cleanFeed:true})" style="margin-left:auto;">CLEAN FEED</button>
+        </div>
+        <div class="btn-row">
+          <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">PIT EXIT TEST:</span>
+          <button onclick="ctrl({testPitExit:1})">Fire +1 Pit Exit</button>
+          <button onclick="ctrl({testPitExit:3})">Fire Cascade ×3</button>
+        </div>
+      </div>
+
+      <!-- Sponsor, Flag & Replay Controls -->
+      <div class="card">
+        <div class="card-title"><span>SPONSOR, FLAG &amp; REPLAY CONTROLS</span></div>
+        <div class="btn-row" id="grp-sponsor">
+          <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">SPONSOR:</span>
+          <button data-val="AUTO"  onclick="ctrl({sponsorMode:'AUTO'})">Auto Cross-Fade</button>
+          <button data-val="SIM"   onclick="ctrl({sponsorMode:'SIM'})">Hold Sim Motion</button>
+          <button data-val="PHORM" onclick="ctrl({sponsorMode:'PHORM'})">Hold 1st Phorm</button>
+        </div>
+        <div class="btn-row" id="grp-flag">
+          <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">FLAG:</span>
+          <button data-val="AUTO"      onclick="ctrl({flagOverride:'AUTO'})">Auto (Sim)</button>
+          <button data-val="NONE"      onclick="ctrl({flagOverride:'NONE'})">Clear</button>
+          <button data-val="YELLOW"    onclick="ctrl({flagOverride:'YELLOW'})">Caution</button>
+          <button data-val="WHITE"     onclick="ctrl({flagOverride:'WHITE'})">White</button>
+          <button data-val="CHECKERED" onclick="ctrl({flagOverride:'CHECKERED'})">Checkered</button>
+          <button data-val="RED"       onclick="ctrl({flagOverride:'RED'})">Red</button>
+        </div>
+        <div class="btn-row" id="grp-replay">
+          <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">BUG:</span>
+          <button data-val="AUTO"   onclick="ctrl({replayOverride:'AUTO'})">Auto (Sim)</button>
+          <button data-val="LIVE"   onclick="ctrl({replayOverride:'LIVE'})">Force LIVE</button>
+          <button data-val="REPLAY" onclick="ctrl({replayOverride:'REPLAY'})">Force REPLAY</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+let lastState = null;
+let selectedCamGroup = 0;
+let tableClassFilter = 'ALL';
+const timingRowMap = new Map();
+
+document.getElementById('obs-url').textContent = `${location.origin}/imsa/overlay`;
+
+async function ctrl(payload) {
+  try {
+    const r = await fetch('/api/control?series=imsa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, series: 'imsa' })
+    });
+    if (r.ok) renderDirector(await r.json());
+  } catch (e) {}
+}
+
+async function focusCar(carNum, pos, camGroup) {
+  try {
+    await fetch('/api/camera?series=imsa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ series: 'imsa', carNum, pos, camGroup: camGroup ?? selectedCamGroup })
+    });
+  } catch (e) {}
+}
+
+function setTableFilter(cf) {
+  tableClassFilter = cf;
+  document.querySelectorAll('#tbl-cls-filter button[data-cf]').forEach(b => {
+    b.classList.remove('active-blue', 'active-dark', 'active-red', 'active-green');
+    if (b.dataset.cf === cf) {
+      b.classList.add(cf === 'GTP' ? 'active-dark' : cf === 'GTD PRO' ? 'active-red' : cf === 'GTD' ? 'active-green' : 'active-blue');
+    }
+  });
+  if (lastState) renderDirector(lastState);
+}
+
+function toggleAutoPage() {
+  if (!lastState) return;
+  ctrl({ autoPage: !lastState.director.autoPage });
+}
+
+function copyObsUrl(btn) {
+  const text = `${location.origin}/imsa/overlay`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    });
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  const old = btn.textContent;
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = old, 1400);
+}
+
+function markGroup(containerId, activeVal, activeClass='active') {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.querySelectorAll('button[data-val]').forEach(b => {
+    b.classList.remove('active', 'active-blue', 'active-green', 'active-red', 'active-yel', 'active-dark');
+    if (b.dataset.val === activeVal) b.classList.add(activeClass);
+  });
+}
+
+function classActiveStyle(val) {
+  if (val === 'GTP') return 'active-dark';
+  if (val === 'LMP2') return 'active-blue';
+  if (val === 'GTD PRO') return 'active-red';
+  if (val === 'GTD') return 'active-green';
+  return 'active';
+}
+
+function renderDirector(data) {
+  lastState = data;
+  const sim = data.sim;
+  const dir = data.director;
+
+  // Forward live state directly to embedded preview iframe (zero extra HTTP sockets!)
+  const pf = document.getElementById('live-preview-frame');
+  if (pf && pf.contentWindow) {
+    try { pf.contentWindow.postMessage({ type: 'eor_state', payload: data }, '*'); } catch (e) {}
+  }
+
+  const pill = document.getElementById('status-pill');
+  const txt = document.getElementById('status-txt');
+  pill.classList.remove('live', 'demo');
+  if (sim.connected) { pill.classList.add('live'); txt.textContent = 'LIVE: iRACING CONNECTED'; }
+  else if (sim.mode === 'DEMO') { pill.classList.add('demo'); txt.textContent = 'DEMO 4-CLASS IMSA MODE'; }
+  else { txt.textContent = 'WAITING FOR iRACING...'; }
+
+  document.getElementById('sess-summary').textContent = `${sim.session.label} • ${sim.session.clockPrimary}`;
+
+  markGroup('grp-source', dir.sourceMode, 'active-blue');
+  markGroup('grp-classfilter', dir.classFilter || 'ALL', classActiveStyle(dir.classFilter || 'ALL'));
+  markGroup('grp-col', dir.colMode);
+  markGroup('grp-sponsor', dir.sponsorMode);
+  markGroup('grp-flag', dir.flagOverride, dir.flagOverride === 'YELLOW' ? 'active-yel' : (dir.flagOverride === 'RED' ? 'active-red' : 'active'));
+  markGroup('grp-replay', dir.replayOverride, dir.replayOverride === 'REPLAY' ? 'active-red' : 'active');
+
+  // Highlight active per-class Full-Screen Board button
+  document.querySelectorAll('#grp-board-top button[data-board]').forEach(b => {
+    b.classList.toggle('active', b.dataset.board === dir.board);
+  });
+  document.querySelectorAll('#grp-board-matrix button[data-board]').forEach(b => {
+    b.classList.remove('active', 'active-blue', 'active-green', 'active-red', 'active-dark');
+    if (b.dataset.board === dir.board && b.dataset.cls === (dir.boardClass || 'ALL')) {
+      b.classList.add(classActiveStyle(b.dataset.cls));
+    }
+  });
+
+  document.querySelectorAll('#grp-widgets button[data-w]').forEach(b => {
+    b.classList.toggle('active-green', !!dir.widgets[b.dataset.w]);
+  });
+
+  const apBtn = document.getElementById('btn-autopage');
+  apBtn.textContent = `Auto-Page (${dir.autoPageSec}s): ${dir.autoPage ? 'ON' : 'OFF'}`;
+  apBtn.classList.toggle('active-green', !!dir.autoPage);
+  document.getElementById('btn-ic-mfg').classList.toggle('active', dir.towerIcon === 'MFG');
+  document.getElementById('btn-ic-num').classList.toggle('active', dir.towerIcon === 'CARNUM');
+
+  const cgBox = document.getElementById('cam-groups');
+  const groups = sim.session.cameraGroups || [];
+  if (groups.length && cgBox.dataset.count !== String(groups.length)) {
+    cgBox.dataset.count = String(groups.length);
+    cgBox.innerHTML = groups.map(g => `<button data-cg="${g.num}" onclick="switchCamGroup(${g.num})">${g.name}</button>`).join('');
+  }
+  cgBox.querySelectorAll('button[data-cg]').forEach(b => {
+    b.classList.toggle('active-blue', Number(b.dataset.cg) === sim.session.cameraGroupNum);
+  });
+
+  // Stable zero-flicker DOM timing table
+  const tbody = document.getElementById('timing-body');
+  const allDrivers = sim.drivers || [];
+  const drivers = tableClassFilter === 'ALL' ? allDrivers : allDrivers.filter(d => d.classKey === tableClassFilter);
+  const activeKeys = new Set();
+
+  for (let i = 0; i < drivers.length; i++) {
+    const d = drivers[i];
+    const key = String(d.carIdx);
+    activeKeys.add(key);
+
+    let rec = timingRowMap.get(key);
+    if (!rec) {
+      const tr = document.createElement('tr');
+      const cells = [];
+      for (let c = 0; c < 9; c++) { const td = document.createElement('td'); tr.appendChild(td); cells.push(td); }
+      rec = { tr, cells, clsKey: '', nameKey: '', badgeKey: '' };
+      timingRowMap.set(key, rec);
+    }
+
+    const { tr, cells } = rec;
+    tr.dataset.num = d.num;
+    tr.dataset.pos = String(d.pos);
+    tr.classList.toggle('followed', !!d.isFollowed);
+
+    const clsKey = `${d.className}|${d.classColor}`;
+    if (rec.clsKey !== clsKey) {
+      rec.clsKey = clsKey;
+      const border = d.className === 'GTP' ? 'border:1px solid rgba(255,255,255,0.45);' : '';
+      cells[0].innerHTML = `<span class="cls-tag" style="background:${d.classColor};${border}">${d.className}</span>`;
+    }
+
+    const posTxt = `P${d.classPos || d.pos}`;
+    const numTxt = `#${d.num}`;
+    if (cells[1].textContent !== posTxt) { cells[1].textContent = posTxt; cells[1].style.fontWeight = '800'; }
+    if (cells[2].textContent !== numTxt) cells[2].textContent = numTxt;
+
+    const alertState = d.hasMeatball ? 'meatball' : (d.localCaution ? 'caution' : '');
+    const nameKey = `${d.name}|${alertState}`;
+    if (rec.nameKey !== nameKey) {
+      rec.nameKey = nameKey;
+      cells[3].style.fontWeight = '700';
+      if (alertState === 'meatball') {
+        cells[3].innerHTML = `<span class="drv-name-meatball" title="Meatball Flag (Mandatory Repairs)">${d.name}</span>`;
+      } else if (alertState === 'caution') {
+        cells[3].innerHTML = `<span class="drv-name-caution" title="Local Caution / Off-Track / Slow">${d.name}</span>`;
+      } else {
+        cells[3].textContent = d.name;
+      }
+    }
+    const ci = d.classInt || d.int;
+    const cg = d.classGap || d.gap;
+    if (cells[4].textContent !== ci) cells[4].textContent = ci;
+    if (cells[5].textContent !== cg) cells[5].textContent = cg;
+    if (cells[6].textContent !== d.best) cells[6].textContent = d.best;
+    if (cells[7].textContent !== d.pits) cells[7].textContent = d.pits;
+
+    const badgeKey = d.isTowing ? `tow:${Math.floor(d.towTime || 0)}`
+                   : d.inPits   ? `pit:${(d.pitTime || 0).toFixed(1)}`
+                   : (d.badge === 'out' ? 'out' : (d.classFL ? 'fl' : ''));
+    if (rec.badgeKey !== badgeKey) {
+      rec.badgeKey = badgeKey;
+      if (d.isTowing) {
+        const t = d.towTime >= 1 ? `TOW ${Math.floor(d.towTime)}s` : 'TOW';
+        cells[8].innerHTML = `<span class="pill-tow">${t}</span>`;
+      } else if (d.inPits) {
+        cells[8].innerHTML = `<span class="pill-pit">PIT ${(d.pitTime || 0).toFixed(1)}s</span>`;
+      } else if (d.classFL) {
+        cells[8].innerHTML = '<span class="pill-fl">FL</span>';
+      } else if (d.badge === 'out') {
+        cells[8].innerHTML = '<span class="pill-out">OUT</span>';
+      } else {
+        cells[8].textContent = '';
+      }
+    }
+
+    if (tbody.children[i] !== tr) tbody.insertBefore(tr, tbody.children[i] || null);
+  }
+
+  for (const [key, rec] of timingRowMap.entries()) {
+    if (!activeKeys.has(key)) { rec.tr.remove(); timingRowMap.delete(key); }
+  }
+}
+
+document.getElementById('timing-body').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr');
+  if (!tr || !tr.dataset.num) return;
+  focusCar(tr.dataset.num, Number(tr.dataset.pos || 0));
+});
+
+function switchCamGroup(gnum) {
+  selectedCamGroup = gnum;
+  const followed = lastState?.sim?.drivers?.find(d => d.isFollowed);
+  if (followed) focusCar(followed.num, followed.pos, gnum);
+}
+
+async function pollLoop() {
+  while (true) {
+    try {
+      const r = await fetch('/api/state?series=imsa', { cache: 'no-store' });
+      if (r.ok) renderDirector(await r.json());
+    } catch (e) {}
+    await new Promise(res => setTimeout(res, 110));
+  }
+}
+pollLoop();
+</script>
+</body>
+</html>

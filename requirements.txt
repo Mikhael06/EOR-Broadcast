@@ -1,0 +1,3 @@
+# Desktop window wrapper (Windows Edge WebView2) & standalone .exe packager
+pywebview>=6.0
+pyinstaller>=6.10

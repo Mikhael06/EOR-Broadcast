@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Elbows Out Racing — Broadcast Dashboard Hub</title>
+<style>
+  :root {
+    --bg: #0c0e13;
+    --panel: #151923;
+    --panel2: #1c2230;
+    --border: #2a3245;
+    --accent: #E84A10;
+    --accent-lt: #F58401;
+    --crimson: #E51B24;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 50% 0%, #191f2e 0%, #0c0e13 68%);
+    color: var(--text);
+    font-family: 'Bahnschrift', 'Segoe UI', Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 36px;
+    background: rgba(10, 12, 17, 0.92);
+    border-bottom: 2px solid var(--accent);
+  }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .brand img { height: 38px; object-fit: contain; }
+  .brand h1 { font-size: 22px; font-weight: 900; letter-spacing: 2px; font-style: italic; }
+  .brand .sub { font-size: 12px; color: var(--muted); letter-spacing: 2px; font-weight: 700; }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 7px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; letter-spacing: 1.2px;
+    background: #1c2230; border: 1px solid #334155; color: #cbd5e1;
+  }
+  .status-pill.live { background: #143622; border-color: #22c55e; color: #86efac; }
+  .status-pill .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+
+  main {
+    flex: 1;
+    max-width: 1180px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 48px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 28px;
+  }
+  .hero { text-align: center; }
+  .hero h2 { font-size: 36px; font-weight: 900; letter-spacing: 2px; font-style: italic; }
+  .hero p { margin-top: 8px; font-size: 15px; color: var(--muted); letter-spacing: 0.6px; }
+
+  .series-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+  @media (max-width: 860px) { .series-grid { grid-template-columns: 1fr; } }
+
+  .series-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+  }
+  .series-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+    box-shadow: 0 22px 48px rgba(232, 74, 16, 0.18);
+  }
+  .card-banner {
+    height: 156px;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-banner.mx5 {
+    background: linear-gradient(135deg, #12141a 0%, #1c1e26 55%, rgba(232, 74, 16, 0.34) 100%);
+    border-bottom: 3px solid var(--accent);
+  }
+  .card-banner.imsa {
+    background: linear-gradient(135deg, #0f1422 0%, #161d2e 52%, rgba(29, 78, 216, 0.34) 100%);
+    border-bottom: 3px solid #2563eb;
+  }
+  .banner-top { display: flex; align-items: center; justify-content: space-between; }
+  .series-tag {
+    font-size: 11px; font-weight: 800; letter-spacing: 1.8px;
+    padding: 4px 10px; border-radius: 4px;
+    background: rgba(255,255,255,0.10); color: #e2e8f0;
+  }
+  .banner-logos { display: flex; align-items: center; gap: 18px; }
+  .banner-logos img { max-height: 54px; max-width: 210px; object-fit: contain; }
+  .imsa-wordmark {
+    font-size: 32px; font-weight: 900; font-style: italic; letter-spacing: 2px; color: #fff;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.6);
+  }
+  .imsa-wordmark span { color: var(--accent-lt); }
+
+  .card-body {
+    padding: 24px 28px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    flex: 1;
+  }
+  .card-title { font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+  .card-desc { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cls-pill {
+    font-size: 12px; font-weight: 900; font-style: italic; letter-spacing: 1px;
+    padding: 4px 11px; border-radius: 4px;
+  }
+  .cls-mx5    { background: var(--accent); color: #fff; }
+  .cls-gtp    { background: #141418; color: #fff; border: 1px solid #e4e4e7; }
+  .cls-lmp2   { background: #1d4ed8; color: #fff; }
+  .cls-gtdpro { background: #dc2626; color: #fff; }
+  .cls-gtd    { background: #15803d; color: #fff; }
+
+  .obs-line {
+    background: #0d1017;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .obs-line code { color: #fb923c; font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  .btn-copy {
+    background: var(--panel2); color: #e2e8f0; border: 1px solid #334155;
+    padding: 5px 10px; border-radius: 5px; cursor: pointer;
+    font-family: inherit; font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
+    flex-shrink: 0;
+  }
+  .btn-copy:hover { background: #293246; }
+
+  .actions { display: flex; gap: 10px; margin-top: auto; }
+  .btn-primary, .btn-secondary {
+    text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 12px 18px; border-radius: 7px;
+    font-size: 14px; font-weight: 900; letter-spacing: 1px;
+    transition: 0.14s;
+  }
+  .btn-primary {
+    flex: 1; background: var(--accent); color: #fff; border: 1px solid var(--accent-lt);
+  }
+  .btn-primary:hover { background: #f2571a; }
+  .btn-primary.imsa-btn {
+    background: #1d4ed8; border-color: #3b82f6;
+  }
+  .btn-primary.imsa-btn:hover { background: #2563eb; }
+  .btn-secondary {
+    background: var(--panel2); color: #e2e8f0; border: 1px solid #334155;
+  }
+  .btn-secondary:hover { background: #293246; }
+
+  footer {
+    text-align: center;
+    padding: 16px;
+    font-size: 12px;
+    color: #64748b;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <img src="/assets/png/icons/eor_logo.png" alt="Elbows Out Racing" />
+    <div>
+      <h1>ELBOWS OUT RACING</h1>
+      <div class="sub">BROADCAST OVERLAY SUITE • 2560×1440 QHD</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <button class="btn-copy" style="padding:7px 12px;font-size:12px;" onclick="fetch('/api/open_data_folder')" title="Open standings CSV &amp; track cache folder">OPEN DATA FOLDER</button>
+    <div class="status-pill" id="sim-status"><i class="dot"></i><span id="sim-status-txt">CHECKING iRACING...</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <h2>SELECT BROADCAST SERIES</h2>
+    <p>Each series runs an isolated Director Console and dedicated 2560×1440 OBS Browser Source.</p>
+  </div>
+
+  <div class="series-grid">
+    <!-- SERIES 1: MX-5 MIATA OPEN -->
+    <section class="series-card">
+      <div class="card-banner mx5">
+        <div class="banner-top">
+          <span class="series-tag">SINGLE-CLASS SPEC SERIES</span>
+          <img src="/assets/png/manufacturers/mazda.png" alt="Mazda" style="height:30px;object-fit:contain;" />
+        </div>
+        <div class="banner-logos">
+          <img src="/assets/png/icons/miata_open_logo.png" alt="Miata Open" />
+        </div>
+      </div>
+      <div class="card-body">
+        <div>
+          <div class="card-title">MX-5 • Miata Open</div>
+          <p class="card-desc">Global Mazda MX-5 Cup broadcast package with P1–P3 pinned timing tower, live pit/tow indicators, cascading pit-exit stack, compact Driver Card (Interval &amp; Fastest Lap), and pre-race Track &amp; Conditions board.</p>
+        </div>
+        <div class="pill-row">
+          <span class="cls-pill cls-mx5">MX-5 CUP</span>
+        </div>
+        <div class="obs-line">
+          <code id="url-mx5">http://127.0.0.1:8080/mx5/overlay</code>
+          <button class="btn-copy" onclick="copyUrl('url-mx5', this)">COPY OBS URL</button>
+        </div>
+        <div class="actions">
+          <a class="btn-primary" href="/mx5/director">OPEN MX-5 DASHBOARD</a>
+          <a class="btn-secondary" href="/mx5/overlay" target="_blank">OVERLAY</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SERIES 2: IMSA INVITATIONAL -->
+    <section class="series-card">
+      <div class="card-banner imsa">
+        <div class="banner-top">
+          <span class="series-tag">4-CLASS MULTICLASS ENDURANCE</span>
+        </div>
+        <div class="banner-logos">
+          <img src="/assets/png/icons/imsa_invitational_logo.png" alt="Elbows Out Racing IMSA Invitational" style="max-height:84px;max-width:260px;" />
+        </div>
+      </div>
+      <div class="card-body">
+        <div>
+          <div class="card-title">IMSA Invitational</div>
+          <p class="card-desc">4-class multiclass broadcast package with stacked or single-class focus tower, unique color-coded class identifiers on every driver, official manufacturer crests, in-class intervals, and class-filtered boards.</p>
+        </div>
+        <div class="pill-row" style="align-items:center;gap:10px;">
+          <img src="/assets/png/classes/gtp.png"     alt="GTP"     style="height:22px;object-fit:contain;" />
+          <img src="/assets/png/classes/lmp2.png"    alt="LMP2"    style="height:22px;object-fit:contain;" />
+          <img src="/assets/png/classes/gtd_pro.png" alt="GTD PRO" style="height:22px;object-fit:contain;" />
+          <img src="/assets/png/classes/gtd.png"     alt="GTD"     style="height:22px;object-fit:contain;" />
+        </div>
+        <div class="obs-line">
+          <code id="url-imsa">http://127.0.0.1:8080/imsa/overlay</code>
+          <button class="btn-copy" onclick="copyUrl('url-imsa', this)">COPY OBS URL</button>
+        </div>
+        <div class="actions">
+          <a class="btn-primary imsa-btn" href="/imsa/director">OPEN IMSA DASHBOARD</a>
+          <a class="btn-secondary" href="/imsa/overlay" target="_blank">OVERLAY</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  Elbows Out Racing Local Broadcast Engine • Zero Cloud Dependencies • Live iRSDK 60 Hz Shared Memory
+</footer>
+
+<script>
+document.getElementById('url-mx5').textContent  = `${location.origin}/mx5/overlay`;
+document.getElementById('url-imsa').textContent = `${location.origin}/imsa/overlay`;
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+}
+function copyUrl(id, btn) {
+  copyText(document.getElementById(id).textContent);
+  const old = btn.textContent;
+  btn.textContent = 'COPIED!';
+  setTimeout(() => btn.textContent = old, 1400);
+}
+
+async function pollStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const st = await r.json();
+    const pill = document.getElementById('sim-status');
+    const txt = document.getElementById('sim-status-txt');
+    pill.classList.toggle('live', !!st.connected);
+    txt.textContent = st.connected ? 'iRACING LIVE CONNECTED' : 'DEMO READY (WAITING FOR iRACING)';
+  } catch (e) {}
+}
+pollStatus();
+setInterval(pollStatus, 2500);
+</script>
+</body>
+</html>

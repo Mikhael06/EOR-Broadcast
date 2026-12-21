@@ -1,0 +1,47 @@
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# PyInstaller build artifacts (EOR_Broadcast.exe is published in GitHub Releases)
+build/
+dist/
+*.manifest
+
+# Legacy ATVO files & unused generation/source assets (kept local, excluded from GitHub)
+docs/
+scripts/
+preview/
+Launch_EOR_Broadcast.bat
+app/car_renderer.py
+assets/brand/
+assets/generator/
+assets/png/car_template/
+assets/png/manufacturers/raw/
+assets/png/manufacturers/README.md
+assets/png/boards/fullscreen_row_wide.png
+assets/png/flags/flag_green.png
+assets/png/icons/elbows_out_racing.png
+assets/png/icons/eor_logo_dark.png
+assets/png/icons/pos_down.png
+assets/png/icons/pos_same.png
+assets/png/icons/pos_up.png
+assets/png/lower_third/driver_card_telemetry_strip.png
+assets/png/tower/badge_penalty.png
+assets/png/widgets/track_map_frame.png
+assets/png/widgets/weather_card_bg.png
+data/car_renders/
+data/tracks/tracks-bundle.json
+
+# Local scratch & OS metadata
+test.pdf
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

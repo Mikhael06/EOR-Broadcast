@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>EOR IMSA Invitational — 4-Class Live Broadcast Overlay (2560x1440)</title>
+<style>
+  :root {
+    --accent: #E84A10;
+    --accent-lt: #F58401;
+    --crimson: #E51B24;
+    --font: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: transparent;
+    font-family: var(--font);
+    color: #fff;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: absolute; top: 0; left: 0;
+    width: 2560px; height: 1440px;
+    transform-origin: top left;
+    overflow: hidden;
+  }
+  .widget {
+    position: absolute;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .widget.hidden { opacity: 0; pointer-events: none; transform: translateY(14px); }
+  .widget.hidden-left { opacity: 0; pointer-events: none; transform: translateX(-28px); }
+  .widget.hidden-right { opacity: 0; pointer-events: none; transform: translateX(28px); }
+
+  /* =====================================================================
+     1. 4-CLASS IMSA TIMING TOWER (Top-Left: X=50, Y=46, W=466)
+     ===================================================================== */
+  #w-tower {
+    left: 50px; top: 46px; width: 466px;
+    display: flex; flex-direction: column;
+  }
+  .imsa-tower-hdr {
+    width: 420px; height: 88px; position: relative;
+    background: linear-gradient(180deg, rgba(16,18,24,0.97) 0%, rgba(10,11,15,0.98) 100%);
+    border-top: 3px solid var(--accent);
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    display: flex; align-items: center; justify-content: center;
+    padding: 6px 18px;
+  }
+  .imsa-tower-hdr img {
+    max-height: 74px; max-width: 360px; object-fit: contain; display: block;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.55));
+  }
+
+  .tower-clock-bar {
+    width: 420px; height: 34px; position: relative;
+    background: rgba(8, 9, 12, 0.96);
+    border-bottom: 1px solid rgba(255,255,255,0.10);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 16px 0 16px;
+    font-size: 18px; font-weight: 800; letter-spacing: 1.4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tower-clock-bar .sess-lbl { color: var(--accent-lt); }
+  .tower-clock-bar .clock-val { color: #ffffff; }
+
+  .tower-flag-bar {
+    position: absolute; left: 0; top: 88px; width: 420px; height: 34px; z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 19px; font-weight: 900; letter-spacing: 2.2px;
+    background-size: 420px 34px; background-repeat: no-repeat;
+    opacity: 0; transition: opacity 0.2s ease;
+  }
+  .tower-flag-bar.show { opacity: 1; }
+
+  /* Class Header Bar (4-class stack mode = 34px, single-class focus = 46px) */
+  .imsa-cls-bar {
+    width: 420px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    border-bottom: 1px solid rgba(0,0,0,0.45);
+  }
+  .imsa-cls-bar.tall { height: 46px; }
+  .imsa-cls-pill {
+    background: #ffffff;
+    transform: skewX(-16deg);
+    padding: 2px 18px 1px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+  .imsa-cls-pill span {
+    display: block; transform: skewX(16deg);
+    font-size: 17px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; line-height: 1.15;
+  }
+  .imsa-cls-logo {
+    height: 24px; max-width: 158px; object-fit: contain; display: block;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45));
+  }
+  .imsa-cls-bar.tall .imsa-cls-logo { height: 32px; max-width: 210px; }
+
+  /* Driver Rows (compact 41px in 4-class stack, 47px in single-class focus) */
+  .tower-row {
+    width: 466px; height: 41px; position: relative;
+    display: flex; align-items: center;
+  }
+  .tower-row.tall { height: 47px; }
+  .tower-row-body {
+    width: 420px; height: 100%; position: relative;
+    background: rgba(12, 13, 17, 0.94);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center;
+  }
+  .tower-row.leader .tower-row-body   { background: linear-gradient(90deg, rgba(28,30,36,0.97) 0%, rgba(14,15,20,0.96) 100%); }
+  .tower-row.selected .tower-row-body { background: linear-gradient(90deg, rgba(232,74,16,0.34) 0%, rgba(16,17,22,0.96) 100%); }
+  .tower-row.pitting .tower-row-body  { background: rgba(22, 23, 28, 0.90); color: #9ca3af; }
+  .tower-row.towing .tower-row-body   { background: rgba(24, 22, 16, 0.92); color: #fde68a; }
+  .tower-row.empty .tower-row-body    { background: rgba(34, 36, 42, 0.62); color: transparent; }
+  .tower-row.empty .row-cls-stripe    { opacity: 0.28; }
+  .tower-row.empty .row-pos           { border-right-color: rgba(255,255,255,0.08); }
+  .imsa-tower-bottom-edge             { width: 420px; height: 3px; background: var(--accent); opacity: 0.9; }
+
+  /* Unique left class-color bar on every driver row */
+  .row-cls-stripe { width: 5px; height: 100%; flex-shrink: 0; }
+
+  .row-pos {
+    width: 44px; text-align: center; font-size: 21px; font-weight: 800;
+    font-variant-numeric: tabular-nums; padding-top: 2px; line-height: 1;
+    border-right: 1px solid rgba(255,255,255,0.18);
+  }
+  .tower-row.tall .row-pos { width: 50px; font-size: 23px; }
+
+  .row-mfg {
+    width: 44px; height: 26px; margin-left: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .row-mfg img { max-width: 34px; max-height: 22px; object-fit: contain; display: block; }
+  .row-p2-tag {
+    font-size: 13px; font-weight: 900; font-style: italic; letter-spacing: 0.6px;
+    color: #93c5fd; border: 1px solid rgba(59,130,246,0.65); padding: 1px 5px; border-radius: 3px;
+  }
+
+  .row-carnum {
+    width: 44px; height: 24px; margin-left: 8px;
+    background: rgba(255,255,255,0.12);
+    display: flex; align-items: center; justify-content: center;
+    padding-top: 2px; line-height: 1;
+    font-size: 16px; font-weight: 800; color: #f4f4f5; font-variant-numeric: tabular-nums;
+  }
+
+  .row-name {
+    flex: 1; font-size: 19px; font-weight: 600; letter-spacing: 0.4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding: 2px 0 0 10px; line-height: 1;
+  }
+  .tower-row.tall .row-name { font-size: 21px; }
+
+  .row-data {
+    width: 106px; text-align: right; padding: 2px 13px 0 0; line-height: 1;
+    font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; color: #e4e4e7;
+  }
+  .tower-row.tall .row-data { font-size: 20px; }
+  .tower-row.leader .row-data { color: #fff; font-weight: 700; }
+  .row-data.pit-timer { color: #ff5c66; font-weight: 800; }
+  .row-data.tow-status { color: #fbbf24; font-weight: 900; font-size: 17px; letter-spacing: 0.4px; }
+
+  .row-badge {
+    width: 42px; height: 100%; background-size: 42px 100%; background-repeat: no-repeat;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 900;
+  }
+  .row-badge.pit { background: #E51B24; color: #fff; }
+  .row-badge.fl  { background: #8b2be2; color: #fff; font-size: 14px; }
+  .row-badge.out { background: #27272a; color: #a1a1aa; font-size: 12px; }
+  .row-badge.tow {
+    background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+    color: #09090b; font-size: 13px; letter-spacing: 0.3px;
+  }
+
+  .tower-pinned-divider { width: 420px; height: 3px; background: var(--accent); opacity: 0.9; }
+
+  /* =====================================================================
+     2. WIDE CAUTION BANNER (Top Center: X=900, Y=64, W=760, H=68)
+     ===================================================================== */
+  #w-caution {
+    left: 900px; top: 64px; width: 760px; height: 68px;
+    background: url('/assets/png/flags/flag_banner_wide_yellow.png') no-repeat 0 0 / 760px 68px;
+    display: flex; align-items: center; justify-content: center;
+    padding-top: 4px; line-height: 1;
+    color: #0b0b0c; font-size: 34px; font-weight: 900; letter-spacing: 4px;
+  }
+
+  /* =====================================================================
+     3. COMPACT 4-CLASS DRIVER CARD (X=1024, Y=1244, W=512, H=132)
+     ===================================================================== */
+  #w-lower-third { left: 1024px; top: 1244px; width: 512px; height: 132px; }
+  .lt-card {
+    width: 512px; height: 132px; position: relative;
+    background: url('/assets/png/lower_third/driver_card_bg.png?v=2') no-repeat 0 0 / 512px 132px;
+  }
+  .lt-cls-edge {
+    position: absolute; left: 0; top: 0; width: 6px; height: 132px; z-index: 4;
+    background: #15803d;
+  }
+  .lt-num {
+    position: absolute; left: 6px; top: 0; width: 74px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    padding-top: 4px; line-height: 1;
+    color: #0a0a0a; font-size: 29px; font-weight: 900; font-variant-numeric: tabular-nums;
+  }
+  .lt-name {
+    position: absolute; left: 92px; top: 0; width: 278px; height: 44px;
+    display: flex; align-items: center; padding-top: 3px; line-height: 1;
+    color: #fff; font-size: 24px; font-weight: 800; font-style: italic; letter-spacing: 0.6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lt-pos-group {
+    position: absolute; left: 378px; top: 0; width: 134px; height: 44px;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+  }
+  .lt-pos-num {
+    font-size: 24px; font-weight: 900; font-style: italic; color: #fff;
+    padding-top: 2px; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .lt-cls-logo {
+    height: 22px; max-width: 82px; object-fit: contain; display: block;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5));
+  }
+  .lt-cls-pill {
+    padding: 3px 8px 2px; border-radius: 3px;
+    font-size: 13px; font-weight: 900; font-style: italic; letter-spacing: 0.8px; line-height: 1.1;
+    color: #fff; background: #15803d; border: 1px solid rgba(255,255,255,0.28);
+  }
+  .lt-stats {
+    position: absolute; left: 6px; top: 44px; width: 372px; height: 62px;
+    display: grid; grid-template-columns: 186px 186px;
+  }
+  .lt-stat-cell {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; padding-top: 2px;
+  }
+  .lt-stat-lbl {
+    font-size: 12px; font-weight: 800; letter-spacing: 1.6px; color: #a1a1aa; line-height: 1;
+  }
+  .lt-stat-val {
+    font-size: 25px; font-weight: 900; color: #fff; line-height: 1.05;
+    font-variant-numeric: tabular-nums; letter-spacing: 0.4px;
+  }
+  .lt-stat-val.fl  { color: #c084fc; }
+  .lt-stat-val.pit { color: #ff5c66; }
+  .lt-stat-val.tow { color: #fbbf24; }
+  .lt-mfg-crest {
+    position: absolute; left: 378px; top: 44px; width: 134px; height: 62px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .lt-mfg-crest img { max-width: 84px; max-height: 46px; object-fit: contain; }
+  .lt-car-model {
+    position: absolute; left: 16px; top: 106px; width: 354px; height: 26px;
+    display: flex; align-items: center; padding-top: 2px; line-height: 1;
+    font-size: 13px; font-weight: 700; letter-spacing: 1px; color: #cbd5e1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lt-cam-tab {
+    position: absolute; left: 378px; top: 106px; width: 124px; height: 26px;
+    display: flex; align-items: center; justify-content: center; padding-top: 2px; line-height: 1;
+    font-size: 15px; font-weight: 800; font-style: italic; letter-spacing: 1.3px; color: #fff;
+  }
+
+  /* =====================================================================
+     4. 4-CLASS BATTLE BOX (X=900, Y=1030, W=760, H=154)
+     ===================================================================== */
+  #w-battle {
+    left: 900px; top: 1222px; width: 760px; height: 154px;
+    background: url('/assets/png/lower_third/battle_box_bg.png') no-repeat 0 0 / 760px 154px;
+  }
+  .bb-tag {
+    position: absolute; left: 18px; top: 0; width: 138px; height: 40px;
+    display: flex; align-items: center; padding-top: 3px; line-height: 1;
+    font-size: 19px; font-weight: 900; font-style: italic; letter-spacing: 1.4px;
+  }
+  .bb-title {
+    position: absolute; left: 184px; top: 0; width: 440px; height: 40px;
+    display: flex; align-items: center; gap: 10px; padding-top: 3px; line-height: 1;
+    font-size: 20px; font-weight: 800; letter-spacing: 1.6px; color: #f4f4f5;
+  }
+  .bb-cls-pill {
+    padding: 2px 8px 1px; border-radius: 3px;
+    font-size: 13px; font-weight: 900; font-style: italic; color: #fff;
+  }
+  .bb-num-l, .bb-num-r {
+    position: absolute; top: 40px; width: 74px; height: 46px;
+    display: flex; align-items: center; justify-content: center; padding-top: 5px; line-height: 1;
+    color: #0a0a0a; font-size: 28px; font-weight: 900;
+  }
+  .bb-num-l { left: 0; }
+  .bb-num-r { right: 0; }
+  .bb-driver-l { position: absolute; left: 82px; top: 46px; width: 230px; }
+  .bb-driver-r { position: absolute; right: 82px; top: 46px; width: 230px; text-align: right; }
+  .bb-d-pos  { font-size: 15px; font-weight: 800; color: var(--accent-lt); letter-spacing: 1px; }
+  .bb-d-name { font-size: 21px; font-weight: 800; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
+  .bb-d-car  { font-size: 13px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 2px; }
+  .bb-gap {
+    position: absolute; left: 320px; top: 52px; width: 120px; height: 62px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .bb-gap .g-lbl { font-size: 12px; letter-spacing: 1.5px; color: var(--accent-lt); font-weight: 700; }
+  .bb-gap .g-val { font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .bb-bottom {
+    position: absolute; left: 0; top: 124px; width: 760px; height: 30px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 20px 0 20px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .bb-delta { color: #22c55e; letter-spacing: 1px; }
+
+  /* =====================================================================
+     5. RIGHT STACK: LIVE/REPLAY, CASCADING PIT EXIT STACK, SPONSOR CARD
+     ===================================================================== */
+  #w-live-bug {
+    right: 50px; top: 64px; width: 260px; height: 54px;
+    background: url('/assets/png/widgets/live_bug.png') no-repeat 0 0 / 260px 54px;
+  }
+  #w-replay-bug {
+    right: 50px; top: 64px; width: 260px; height: 54px;
+    background: url('/assets/png/widgets/replay_bug.png') no-repeat 0 0 / 260px 54px;
+  }
+  #pit-exit-stack {
+    position: absolute; right: 50px; top: 138px; width: 440px; max-height: 1110px;
+    display: flex; flex-direction: column; overflow: hidden;
+    pointer-events: none; z-index: 30;
+    transition: opacity 0.25s ease;
+  }
+  #pit-exit-stack.hidden { opacity: 0; }
+  .pit-exit-slot {
+    width: 440px; height: 120px; margin-bottom: 14px; flex-shrink: 0;
+    overflow: hidden; opacity: 0; transform: translateX(64px);
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                height 0.40s cubic-bezier(0.4, 0, 0.2, 1),
+                margin-bottom 0.40s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .pit-exit-slot.show { opacity: 1; transform: translateX(0); }
+  .pit-exit-slot.exiting { opacity: 0; transform: translateX(52px); height: 0; margin-bottom: 0; }
+  .pit-card {
+    position: relative; width: 440px; height: 120px;
+    background: url('/assets/png/lower_third/pit_stint_popup.png') no-repeat 0 0 / 440px 120px;
+  }
+  .pit-cls-stripe { position: absolute; left: 0; top: 0; width: 6px; height: 120px; }
+  .pit-tag {
+    position: absolute; left: 16px; top: 0; width: 150px; height: 40px;
+    display: flex; align-items: center; padding-top: 3px; line-height: 1;
+    font-size: 18px; font-weight: 900; font-style: italic; letter-spacing: 1.4px;
+  }
+  .pit-drv {
+    position: absolute; left: 186px; right: 14px; top: 0; height: 40px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; line-height: 1;
+    font-size: 17px; font-weight: 800; color: #fff; letter-spacing: 0.4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pit-cls-badge {
+    padding: 2px 6px 1px; border-radius: 3px; font-size: 11px; font-weight: 900; font-style: italic; color: #fff;
+  }
+  .pit-cols {
+    position: absolute; left: 0; top: 40px; width: 440px; height: 77px;
+    display: grid; grid-template-columns: 1fr 1fr;
+  }
+  .pit-col { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .pit-col .p-l { font-size: 13px; color: #a1a1aa; letter-spacing: 1.2px; font-weight: 700; }
+  .pit-col .p-v { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+  #w-sponsor {
+    right: 50px; bottom: 56px; width: 320px; height: 106px;
+    background: url('/assets/png/widgets/sponsor_bug.png') no-repeat 0 0 / 320px 106px;
+  }
+  .sp-hdr {
+    height: 26px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; letter-spacing: 2.6px; color: #a1a1aa; font-weight: 800; padding-top: 2px;
+  }
+  .sp-stage { position: relative; width: 320px; height: 80px; display: flex; align-items: center; justify-content: center; }
+  .sp-logo { position: absolute; width: 270px; height: 62px; object-fit: contain; opacity: 0; transition: opacity 0.9s ease-in-out; }
+  .sp-logo.active { opacity: 1; }
+
+  /* =====================================================================
+     6. FULL-SCREEN BOARDS (X=300, Y=150, W=1960, H=1140)
+     ===================================================================== */
+  #w-board {
+    left: 300px; top: 150px; width: 1960px; height: 1140px; z-index: 20;
+    background: url('/assets/png/boards/fullscreen_board_bg.png') no-repeat 0 0 / 1960px 1140px;
+  }
+  .bd-title { position: absolute; left: 78px; top: 24px; font-size: 54px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
+  .bd-sub { position: absolute; left: 78px; top: 86px; font-size: 22px; font-weight: 700; color: #a1a1aa; letter-spacing: 2px; }
+  .bd-series-tag {
+    position: absolute; right: 278px; top: 22px; height: 84px;
+    display: flex; align-items: center; justify-content: flex-end;
+  }
+  .bd-bar {
+    position: absolute; left: 0; top: 124px; width: 1960px; height: 46px;
+    display: flex; align-items: center; justify-content: space-between; padding: 3px 64px 0 64px;
+    font-size: 22px; font-weight: 800; letter-spacing: 2px; line-height: 1;
+  }
+  .bd-grid {
+    position: absolute; left: 50px; top: 194px; width: 1860px; height: 876px;
+    display: grid; grid-template-columns: 920px 920px; column-gap: 20px; row-gap: 10px;
+    align-content: start;
+  }
+  .bd-row {
+    width: 920px; height: 64px; position: relative;
+    background: url('/assets/png/boards/fullscreen_row_bg.png') no-repeat 0 0 / 920px 64px;
+    display: flex; align-items: center; padding-right: 22px;
+  }
+  .bd-cls-bar { width: 7px; height: 64px; flex-shrink: 0; }
+  .bd-pos { width: 66px; text-align: center; font-size: 27px; font-weight: 900; padding-top: 3px; }
+  .bd-cls-slot {
+    width: 96px; margin-left: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bd-cls-slot img { max-width: 92px; max-height: 24px; object-fit: contain; display: block; }
+  .bd-cls-pill {
+    width: 82px; text-align: center; padding: 4px 0 2px;
+    border-radius: 3px; font-size: 13px; font-weight: 900; font-style: italic; letter-spacing: 0.6px; color: #fff;
+  }
+  .bd-num {
+    width: 56px; height: 34px; margin-left: 10px; background: #fff; color: #0a0a0a;
+    display: flex; align-items: center; justify-content: center; padding-top: 3px; line-height: 1;
+    font-size: 21px; font-weight: 900;
+  }
+  .bd-mfg { width: 52px; display: flex; justify-content: center; align-items: center; }
+  .bd-drv { flex: 1; font-size: 24px; font-weight: 700; letter-spacing: 0.5px; padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bd-delta { width: 68px; text-align: center; font-size: 20px; font-weight: 800; padding-top: 3px; }
+  .bd-delta.up { color: #22c55e; }
+  .bd-delta.dn { color: #ef4444; }
+  .bd-stat {
+    width: 150px; text-align: right; font-size: 23px; font-weight: 700;
+    font-variant-numeric: tabular-nums; color: #e4e4e7; padding-top: 3px;
+  }
+  .bd-footer {
+    position: absolute; left: 50px; bottom: 0; width: 1860px; height: 48px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 18px; font-weight: 700; color: #a1a1aa; letter-spacing: 1.5px;
+  }
+
+  .bd-track-layout {
+    position: absolute; left: 50px; top: 194px; width: 1860px; height: 876px;
+    display: none; grid-template-columns: 1160px 674px; column-gap: 26px;
+  }
+  .bd-map-panel {
+    width: 1160px; height: 876px; position: relative;
+    background: url('/assets/png/boards/track_board_map_panel.png') no-repeat 0 0 / 1160px 876px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 36px 42px 58px 42px;
+  }
+  .bd-map-svg { width: 100%; height: 100%; display: block; overflow: hidden; }
+  .bd-map-caption {
+    position: absolute; left: 32px; right: 32px; bottom: 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 16px; font-weight: 800; letter-spacing: 1.8px; color: #a1a1aa;
+  }
+  .bd-map-legend { display: flex; align-items: center; gap: 20px; }
+  .bd-map-legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .bd-map-dot-sf { width: 12px; height: 12px; background: #E51B24; display: inline-block; }
+  .bd-map-dot-dir { width: 0; height: 0; border-left: 11px solid #E84A10; border-top: 6px solid transparent; border-bottom: 6px solid transparent; display: inline-block; }
+  .bd-wx-stack { width: 674px; height: 876px; display: flex; flex-direction: column; justify-content: space-between; }
+  .bd-wx-card {
+    width: 674px; height: 132px;
+    background: url('/assets/png/boards/track_board_stat_card.png') no-repeat 0 0 / 674px 132px;
+    padding: 0 32px; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  }
+  .bd-wx-lbl { font-size: 17px; font-weight: 800; letter-spacing: 2px; color: #a1a1aa; }
+  .bd-wx-val { font-size: 36px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .bd-wx-val.hot { color: var(--accent-lt); }
+
+  /* =====================================================================
+     7. BOTTOM SCROLLING 4-CLASS TIMING TICKER (Y=1396..1440, W=2560, H=44)
+     ===================================================================== */
+  #w-ticker {
+    left: 0; bottom: 0; width: 2560px; height: 44px; z-index: 25;
+    background: rgba(10, 11, 15, 0.95);
+    border-top: 2px solid var(--accent);
+    display: flex; align-items: center; overflow: hidden;
+  }
+  #w-ticker.hidden { opacity: 0; pointer-events: none; transform: translateY(48px); }
+  .tk-anchor {
+    position: relative; z-index: 3; flex-shrink: 0;
+    height: 42px; padding: 0 34px 0 22px;
+    background: linear-gradient(90deg, #141824 0%, #1d4ed8 100%);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+    display: flex; align-items: center; gap: 12px;
+    font-size: 18px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; color: #fff;
+  }
+  .tk-viewport { flex: 1; height: 42px; overflow: hidden; position: relative; }
+  .tk-rail {
+    position: absolute; left: 0; top: 0; height: 42px;
+    display: flex; align-items: center; will-change: transform;
+  }
+  .tk-set { display: flex; align-items: center; flex-shrink: 0; }
+  .tk-cls-sep {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    height: 42px; padding: 0 18px;
+    border-left: 2px solid rgba(255,255,255,0.22); border-right: 2px solid rgba(255,255,255,0.22);
+  }
+  .tk-cls-sep img { height: 22px; max-width: 110px; object-fit: contain; display: block; }
+  .tk-item {
+    display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+    padding: 0 20px; height: 42px; border-right: 1px solid rgba(255,255,255,0.10);
+    font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .tk-bar { width: 4px; height: 22px; border-radius: 1px; flex-shrink: 0; }
+  .tk-pos { font-weight: 900; color: #fff; min-width: 26px; }
+  .tk-pos.ldr { color: var(--accent-lt); }
+  .tk-mfg { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 20px; }
+  .tk-mfg img { max-width: 26px; max-height: 18px; object-fit: contain; display: block; }
+  .tk-num { font-size: 15px; font-weight: 800; color: #a1a1aa; }
+  .tk-name { color: #f4f4f5; font-weight: 700; letter-spacing: 0.4px; }
+  .tk-val { color: #cbd5e1; font-weight: 700; margin-left: 4px; }
+  .tk-val.pit { color: #ff5c66; font-weight: 800; }
+  .tk-val.tow { color: #fbbf24; font-weight: 900; }
+  .tk-val.fl  { color: #c084fc; font-weight: 800; }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <!-- 1. 4-CLASS IMSA TIMING TOWER -->
+  <div id="w-tower" class="widget">
+    <div class="imsa-tower-hdr">
+      <img src="/assets/png/icons/imsa_invitational_logo.png" alt="Elbows Out Racing IMSA Invitational" />
+    </div>
+    <div class="tower-clock-bar">
+      <span class="sess-lbl" id="lbl-session">RACE</span>
+      <span class="clock-val" id="lbl-clock-primary">02:12:22</span>
+    </div>
+    <div class="tower-flag-bar" id="tower-flag-bar"></div>
+
+    <div id="imsa-tower-sections"></div>
+    <div class="imsa-tower-bottom-edge"></div>
+  </div>
+
+  <!-- 2. WIDE FULL-COURSE CAUTION BANNER -->
+  <div id="w-caution" class="widget hidden">FULL COURSE CAUTION</div>
+
+  <!-- 3. 4-CLASS BATTLE BOX -->
+  <div id="w-battle" class="widget hidden">
+    <div class="bb-tag">LIVE BATTLE</div>
+    <div class="bb-title">
+      <span id="bb-cls-slot"></span>
+      <span id="bb-title">BATTLE FOR P1</span>
+    </div>
+    <div class="bb-num-l" id="bb-num-a">95</div>
+    <div class="bb-driver-l">
+      <div class="bb-d-pos"  id="bb-pos-a">P1</div>
+      <div class="bb-d-name" id="bb-name-a">A. CLAYBAUGH</div>
+      <div class="bb-d-car"  id="bb-car-a">Porsche 911 GT3 R</div>
+    </div>
+    <div class="bb-gap">
+      <span class="g-lbl">INTERVAL</span>
+      <span class="g-val" id="bb-gap-val">0.312s</span>
+    </div>
+    <div class="bb-driver-r">
+      <div class="bb-d-pos"  id="bb-pos-b">P2</div>
+      <div class="bb-d-name" id="bb-name-b">R. WARD</div>
+      <div class="bb-d-car"  id="bb-car-b">Mercedes-AMG GT3</div>
+    </div>
+    <div class="bb-num-r" id="bb-num-b">57</div>
+    <div class="bb-bottom">
+      <span id="bb-last-a">LAST: 1:47.120</span>
+      <span class="bb-delta" id="bb-delta">LIVE INTERVAL</span>
+      <span id="bb-last-b">LAST: 1:47.410</span>
+    </div>
+  </div>
+
+  <!-- 4. COMPACT 4-CLASS DRIVER LOWER-THIRD -->
+  <div id="w-lower-third" class="widget">
+    <div class="lt-card">
+      <div class="lt-cls-edge" id="lt-cls-edge"></div>
+      <div class="lt-num" id="lt-num">95</div>
+      <div class="lt-name" id="lt-name">A. CLAYBAUGH</div>
+      <div class="lt-pos-group">
+        <span class="lt-pos-num" id="lt-pos">P1</span>
+        <span id="lt-cls-slot"></span>
+      </div>
+      <div class="lt-stats">
+        <div class="lt-stat-cell">
+          <span class="lt-stat-lbl">CLASS INTERVAL</span>
+          <span class="lt-stat-val" id="lt-interval">LDR</span>
+        </div>
+        <div class="lt-stat-cell">
+          <span class="lt-stat-lbl">FASTEST LAP</span>
+          <span class="lt-stat-val" id="lt-best">--.---</span>
+        </div>
+      </div>
+      <div class="lt-mfg-crest" id="lt-mfg-crest"></div>
+      <div class="lt-car-model" id="lt-car-model">Porsche 911 GT3 R (992)</div>
+      <div class="lt-cam-tab" id="lt-cam">ONBOARD</div>
+    </div>
+  </div>
+
+  <!-- 5. TOP-RIGHT LIVE / REPLAY BUG -->
+  <div id="w-live-bug" class="widget"></div>
+  <div id="w-replay-bug" class="widget hidden-right"></div>
+
+  <!-- 6. CASCADING PIT EXIT POP-UP STACK -->
+  <div id="pit-exit-stack"></div>
+
+  <!-- 7. SPONSOR CARD -->
+  <div id="w-sponsor" class="widget">
+    <div class="sp-hdr">PRESENTED BY</div>
+    <div class="sp-stage">
+      <img id="sp-simmotion" class="sp-logo active" src="/assets/png/sponsors/sponsor_sim_motion.png" alt="Sim Motion" />
+      <img id="sp-1stphorm"  class="sp-logo"        src="/assets/png/sponsors/sponsor_1st_phorm.png"  alt="1st Phorm" />
+    </div>
+  </div>
+
+  <!-- 8. FULL-SCREEN BOARDS -->
+  <div id="w-board" class="widget hidden">
+    <div class="bd-title" id="bd-title">RACE RESULTS</div>
+    <div class="bd-sub" id="bd-sub">IMSA INVITATIONAL • 4-CLASS MULTICLASS</div>
+    <div class="bd-series-tag">
+      <img src="/assets/png/icons/imsa_invitational_logo.png" alt="IMSA Invitational" style="height:74px;max-width:250px;object-fit:contain;display:block;" />
+    </div>
+    <div class="bd-bar">
+      <span id="bd-bar-left">POS / CLASS / DRIVER</span>
+      <span id="bd-col-label">GAIN • GAP</span>
+    </div>
+
+    <div class="bd-grid" id="bd-grid"></div>
+
+    <div class="bd-track-layout" id="bd-track-layout">
+      <div class="bd-map-panel" id="bd-map-panel">
+        <div id="bd-map-svg-wrap" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
+        <div class="bd-map-caption">
+          <span id="bd-map-cfg">CIRCUIT LAYOUT</span>
+          <div class="bd-map-legend">
+            <span><i class="bd-map-dot-sf"></i>START / FINISH</span>
+            <span><i class="bd-map-dot-dir"></i>DIRECTION</span>
+          </div>
+        </div>
+      </div>
+      <div class="bd-wx-stack">
+        <div class="bd-wx-card"><span class="bd-wx-lbl">AIR TEMPERATURE</span><span class="bd-wx-val" id="wx-air">--</span></div>
+        <div class="bd-wx-card"><span class="bd-wx-lbl">TRACK TEMPERATURE</span><span class="bd-wx-val hot" id="wx-trk">--</span></div>
+        <div class="bd-wx-card"><span class="bd-wx-lbl">TRACK STATE &amp; USAGE</span><span class="bd-wx-val" id="wx-state">--</span></div>
+        <div class="bd-wx-card"><span class="bd-wx-lbl">WIND SPEED &amp; DIRECTION</span><span class="bd-wx-val" id="wx-wind">--</span></div>
+        <div class="bd-wx-card"><span class="bd-wx-lbl">SKIES &amp; HUMIDITY</span><span class="bd-wx-val" id="wx-skies">--</span></div>
+        <div class="bd-wx-card"><span class="bd-wx-lbl">CIRCUIT LENGTH &amp; SURFACE</span><span class="bd-wx-val" id="wx-len">--</span></div>
+      </div>
+    </div>
+
+    <div class="bd-footer"><span id="bd-fastest-lap"></span></div>
+  </div>
+
+  <!-- 9. BOTTOM SCROLLING 4-CLASS TIMING TICKER (Toggleable in Director Console) -->
+  <div id="w-ticker" class="widget hidden">
+    <div class="tk-anchor" id="tk-anchor">IMSA • LIVE</div>
+    <div class="tk-viewport">
+      <div class="tk-rail" id="tk-rail">
+        <div class="tk-set" id="tk-set-a"></div>
+        <div class="tk-set" id="tk-set-b"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const FLAG_STYLES = {
+  yellow:    { img: '/assets/png/flags/flag_yellow.png',    col: '#111' },
+  white:     { img: '/assets/png/flags/flag_white.png',     col: '#111' },
+  checkered: { img: '/assets/png/flags/flag_checkered.png', col: '#fff' },
+  red:       { img: '/assets/png/flags/flag_red.png',       col: '#fff' }
+};
+
+function fitStage() {
+  const st = document.getElementById('stage');
+  const scale = Math.min(window.innerWidth / 2560, window.innerHeight / 1440);
+  st.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitStage);
+fitStage();
+
+function getClassColVal(d, mode) {
+  if (d.badge === 'out') return 'OUT';
+  if (d.isTowing) return d.towTime >= 1 ? `TOW ${Math.floor(d.towTime)}s` : 'TOW';
+  if (d.inPits) return `${(d.pitTime || 0).toFixed(1)}s`;
+  switch (mode) {
+    case 'GAP':     return d.classGap || d.gap;
+    case 'LASTLAP': return d.last;
+    case 'BESTLAP': return d.best;
+    case 'PITS':    return d.pits;
+    default:        return d.classInt || d.int;
+  }
+}
+
+function mfgHtml(d, size='sm') {
+  if (d.mfgLogo) {
+    const sty = size === 'lg' ? 'max-width:84px;max-height:46px;object-fit:contain;' : 'max-width:34px;max-height:22px;object-fit:contain;';
+    return `<img src="${d.mfgLogo}" alt="" style="${sty}" />`;
+  }
+  if ((d.classKey || '').includes('LMP2')) {
+    const fs = size === 'lg' ? 'font-size:24px;padding:4px 12px;' : '';
+    return `<span class="row-p2-tag" style="${fs}">LMP2</span>`;
+  }
+  return `<span style="font-size:${size==='lg'?20:13}px;font-weight:900;color:#cbd5e1;">#${d.num}</span>`;
+}
+
+// Dynamic Track Map Loader
+let loadedTrackMapId = -1;
+async function loadTrackMap(trackId, trackName) {
+  if (!trackId || trackId === loadedTrackMapId) return;
+  loadedTrackMapId = trackId;
+  const wrap = document.getElementById('bd-map-svg-wrap');
+  if (!wrap) return;
+  try {
+    const resp = await fetch(`/api/track_map/${encodeURIComponent(trackId)}.json`);
+    if (!resp.ok) throw new Error('Track map not found');
+    const gm = await resp.json();
+    const act = gm.active || {};
+    const inside = act.inside || '', outside = act.outside || '';
+    const pts = Array.isArray(act.trackPathPoints) ? act.trackPathPoints : [];
+    const turns = Array.isArray(gm.turns) ? gm.turns : [];
+    const sf = gm.startFinish || {};
+    if (!inside && !outside) throw new Error('Empty track paths');
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const expand = (x, y) => {
+      if (typeof x === 'number' && typeof y === 'number' && isFinite(x) && isFinite(y)) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    };
+    for (const p of pts) expand(p.x, p.y);
+    for (const t of turns) expand(t.x, t.y);
+    if (sf.point) expand(sf.point.x, sf.point.y);
+    if (!isFinite(minX)) { minX = 0; maxX = 1920; minY = 0; maxY = 1080; }
+
+    const spanW = Math.max(100, maxX - minX), spanH = Math.max(100, maxY - minY);
+    const pad = Math.max(spanW, spanH) * 0.10;
+    const vx = minX - pad, vy = minY - pad, vw = spanW + pad * 2, vh = spanH + pad * 2;
+    const strokeW = Math.max(3, vw * 0.004);
+    const fontSz = Math.max(18, Math.round(vw * 0.024));
+    const ribbonPath = (inside && outside)
+      ? `<path d="${inside} ${outside}" fill="#e4e4e7" fill-rule="evenodd" stroke="rgba(255,255,255,0.28)" stroke-width="${strokeW.toFixed(1)}" />`
+      : `<path d="${inside || outside}" fill="none" stroke="#e4e4e7" stroke-width="${(strokeW * 4.5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" />`;
+    const glowPath = (inside && outside)
+      ? `<path d="${inside} ${outside}" fill="rgba(37,99,235,0.20)" fill-rule="evenodd" stroke="rgba(255,255,255,0.14)" stroke-width="${(strokeW * 4.2).toFixed(1)}" />` : '';
+    const sfLine = sf.line ? `<path d="${sf.line}" fill="#E51B24" stroke="#ffffff" stroke-width="${(strokeW * 0.45).toFixed(1)}" />` : '';
+    const sfArrow = sf.arrow ? `<path d="${sf.arrow}" fill="#E84A10" />` : '';
+    const turnSvg = turns.map(t => {
+      if (t.content === undefined || t.content === null || t.content === '') return '';
+      const label = String(t.content).trim();
+      const isNum = /^\d+[a-zA-Z]?$/.test(label);
+      const sz = isNum ? fontSz : Math.round(fontSz * 0.78);
+      return `<text x="${t.x}" y="${t.y}" text-anchor="middle" dominant-baseline="central"
+        fill="${isNum ? '#ffffff' : '#cbd5e1'}" stroke="rgba(10,10,12,0.88)" stroke-width="${(sz * 0.24).toFixed(1)}" paint-order="stroke"
+        font-family="Bahnschrift,Arial,sans-serif" font-weight="800" font-size="${sz}">${label}</text>`;
+    }).join('');
+    wrap.innerHTML = `<svg class="bd-map-svg" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet">${glowPath}${ribbonPath}${sfLine}${sfArrow}${turnSvg}</svg>`;
+  } catch (e) {
+    wrap.innerHTML = `<div style="color:#71717a;font-size:24px;font-weight:800;letter-spacing:2px;text-align:center;">${trackName || 'CIRCUIT MAP'}</div>`;
+  }
+}
+
+// Cascading Pit Exit Popup Manager
+const MAX_PIT_STACK = 8, PIT_HOLD_MS = 2800, PIT_EXIT_ANIM_MS = 430;
+const seenPitExitIds = new Set(), pitExitQueue = [];
+let activePitSlots = 0, pitDrainTimer = null;
+
+function enqueuePitExit(ev) {
+  if (!ev || seenPitExitIds.has(ev.id)) return;
+  seenPitExitIds.add(ev.id);
+  if (seenPitExitIds.size > 300) seenPitExitIds.delete(seenPitExitIds.values().next().value);
+  pitExitQueue.push(ev);
+  drainPitExitQueue();
+}
+
+function drainPitExitQueue() {
+  if (pitDrainTimer || activePitSlots >= MAX_PIT_STACK || pitExitQueue.length === 0) return;
+  const ev = pitExitQueue.shift();
+  const stack = document.getElementById('pit-exit-stack');
+  if (!stack) return;
+  activePitSlots++;
+  const slot = document.createElement('div');
+  slot.className = 'pit-exit-slot';
+  const stopTag = ev.wasTow ? 'TOW EXIT' : 'PIT EXIT';
+  const rightLbl = ev.stopNum > 0 ? `STOP #${ev.stopNum} • STINT` : 'LAST STINT';
+  const rightVal = `${ev.stintLaps || 0} ${ev.stintLaps === 1 ? 'LAP' : 'LAPS'}`;
+  const clsCol = ev.classColor || '#E84A10';
+  const clsBadge = ev.classLogo
+    ? `<img src="${ev.classLogo}" alt="${ev.className || ''}" style="height:18px;max-width:74px;object-fit:contain;display:block;" />`
+    : (ev.className ? `<span class="pit-cls-badge" style="background:${clsCol};border:1px solid rgba(255,255,255,0.28);">${ev.className}</span>` : '');
+  slot.innerHTML = `
+    <div class="pit-card">
+      <div class="pit-cls-stripe" style="background:${ev.classAccent || clsCol}"></div>
+      <div class="pit-tag">${stopTag}</div>
+      <div class="pit-drv">${clsBadge}<span>#${ev.num} ${ev.name} • P${ev.classPos || ev.pos}</span></div>
+      <div class="pit-cols">
+        <div class="pit-col"><span class="p-l">PIT LANE TIME</span><span class="p-v" style="color:#ff5c66">${Number(ev.pitTime || 0).toFixed(1)}s</span></div>
+        <div class="pit-col"><span class="p-l">${rightLbl}</span><span class="p-v">${rightVal}</span></div>
+      </div>
+    </div>`;
+  stack.appendChild(slot);
+  requestAnimationFrame(() => requestAnimationFrame(() => slot.classList.add('show')));
+  setTimeout(() => {
+    slot.classList.remove('show');
+    slot.classList.add('exiting');
+    setTimeout(() => { slot.remove(); activePitSlots = Math.max(0, activePitSlots - 1); drainPitExitQueue(); }, PIT_EXIT_ANIM_MS);
+  }, PIT_HOLD_MS);
+  if (pitExitQueue.length > 0 && activePitSlots < MAX_PIT_STACK) {
+    pitDrainTimer = setTimeout(() => { pitDrainTimer = null; drainPitExitQueue(); }, 150);
+  }
+}
+
+function buildEmptyRow(classAccent, tall) {
+  return `
+    <div class="tower-row empty ${tall ? 'tall' : ''}">
+      <div class="tower-row-body">
+        <div class="row-cls-stripe" style="background:${classAccent || '#52525b'}"></div>
+        <div class="row-pos"></div>
+        <div class="row-name"></div>
+        <div class="row-data"></div>
+      </div>
+      <div class="row-badge"></div>
+    </div>`;
+}
+
+function buildTowerRow(d, dir, tall, pinnedDividerColor) {
+  const isClassLdr = (d.classPos || d.pos) === 1;
+  const cls = [
+    'tower-row',
+    tall ? 'tall' : '',
+    isClassLdr ? 'leader' : '',
+    d.isFollowed ? 'selected' : '',
+    d.isTowing ? 'towing' : ((d.badge === 'pit' || d.badge === 'out') ? 'pitting' : '')
+  ].join(' ');
+  const mid = dir.towerIcon === 'CARNUM'
+    ? `<div class="row-carnum" style="border-left:2px solid ${d.classAccent || d.classColor}">#${d.num}</div>`
+    : `<div class="row-mfg">${mfgHtml(d, 'sm')}</div>`;
+  const dataCls = d.isTowing ? 'row-data tow-status' : (d.inPits ? 'row-data pit-timer' : 'row-data');
+  const bKey = d.badge === 'out' ? 'out' : (d.isTowing ? 'tow' : (d.inPits ? 'pit' : (d.classFL ? 'fl' : '')));
+  const bTxt = bKey === 'pit' ? 'P' : (bKey === 'tow' ? 'TOW' : (bKey === 'fl' ? 'FL' : (bKey === 'out' ? 'OUT' : '')));
+  const divStyle = pinnedDividerColor ? ` style="box-shadow:inset 0 -2px 0 ${pinnedDividerColor};"` : '';
+  return `
+    <div class="${cls}">
+      <div class="tower-row-body"${divStyle}>
+        <div class="row-cls-stripe" style="background:${d.classAccent || d.classColor}"></div>
+        <div class="row-pos">${d.classPos || d.pos}</div>
+        ${mid}
+        <div class="row-name">${d.name}</div>
+        <div class="${dataCls}">${getClassColVal(d, dir.colMode)}</div>
+      </div>
+      <div class="row-badge ${bKey}">${bTxt}</div>
+    </div>`;
+}
+
+function render(data) {
+  const sim = data.sim;
+  const dir = data.director;
+  const drivers = sim.drivers || [];
+  const classes = sim.classes || [];
+  const boardOpen = dir.board && dir.board !== 'NONE';
+
+  document.getElementById('w-tower').classList.toggle('hidden-left', boardOpen || !dir.widgets.tower || drivers.length === 0);
+  document.getElementById('w-lower-third').classList.toggle('hidden', boardOpen || !dir.widgets.driverCard || drivers.length === 0);
+  document.getElementById('w-battle').classList.toggle('hidden', boardOpen || !dir.widgets.battleBox || drivers.length < 2);
+  document.getElementById('w-sponsor').classList.toggle('hidden-right', !dir.widgets.sponsor);
+  const tickerVisible = !boardOpen && !!dir.widgets.ticker && drivers.length > 0;
+  document.getElementById('w-ticker').classList.toggle('hidden', !tickerVisible);
+  if (tickerVisible) updateBottomTicker(drivers, classes, sim.session, dir.colMode);
+
+  const isRep = !!sim.session.isReplay;
+  document.getElementById('w-live-bug').classList.toggle('hidden-right', isRep);
+  document.getElementById('w-replay-bug').classList.toggle('hidden-right', !isRep);
+
+  document.getElementById('sp-simmotion').classList.toggle('active', dir.sponsorIdx === 0);
+  document.getElementById('sp-1stphorm').classList.toggle('active', dir.sponsorIdx === 1);
+
+  document.getElementById('lbl-session').textContent = sim.session.label;
+  document.getElementById('lbl-clock-primary').textContent = sim.session.clockPrimary;
+
+  const flagBar = document.getElementById('tower-flag-bar');
+  const fKey = sim.session.flagKey;
+  if (fKey && fKey !== 'none' && FLAG_STYLES[fKey]) {
+    flagBar.style.backgroundImage = `url('${FLAG_STYLES[fKey].img}')`;
+    flagBar.style.color = FLAG_STYLES[fKey].col;
+    flagBar.textContent = sim.session.flagText;
+    flagBar.classList.add('show');
+  } else {
+    flagBar.classList.remove('show');
+  }
+  document.getElementById('w-caution').classList.toggle('hidden', boardOpen || !sim.session.isCaution);
+
+  // Build 4-Class Stacked Tower OR Focused Single-Class Tower
+  const cf = dir.classFilter || 'ALL';
+  const secEl = document.getElementById('imsa-tower-sections');
+  let html = '';
+
+  if (cf === 'ALL') {
+    const globalTick = dir.towerPage || 0;
+    const pinnedCount = 2;
+    const pagedSlots = 3;
+    const listClasses = classes.length ? classes : [{ key: 'ALL', name: 'ALL CARS', bar: '#141418', accent: '#e4e4e7', pillText: '#111', logo: '', count: drivers.length }];
+
+    for (const c of listClasses) {
+      const members = c.key === 'ALL' ? drivers : drivers.filter(d => d.classKey === c.key);
+      if (!members.length) continue;
+
+      // Each class cycles independently over its own non-empty pages (restarts immediately instead of showing blank pages!)
+      const clsPages = Math.max(1, Math.ceil(Math.max(0, members.length - pinnedCount) / pagedSlots));
+      const clsPage = globalTick % clsPages;
+      const startIdx = pinnedCount + clsPage * pagedSlots;
+
+      const top2 = members.slice(0, pinnedCount);
+      const paged = members.slice(startIdx, startIdx + pagedSlots);
+
+      let rowsHtml = '';
+      for (let i = 0; i < pinnedCount; i++) {
+        const divCol = (i === pinnedCount - 1 && clsPage > 0) ? (c.accent || c.bar) : '';
+        rowsHtml += top2[i] ? buildTowerRow(top2[i], dir, false, divCol) : buildEmptyRow(c.accent || c.bar, false);
+      }
+      for (let j = 0; j < pagedSlots; j++) {
+        rowsHtml += paged[j] ? buildTowerRow(paged[j], dir, false) : buildEmptyRow(c.accent || c.bar, false);
+      }
+
+      const barBadge = c.logo
+        ? `<img class="imsa-cls-logo" src="${c.logo}" alt="${c.name}" />`
+        : `<div class="imsa-cls-pill"><span style="color:${c.pillText || c.bar}">${c.name}</span></div>`;
+      html += `
+        <div class="imsa-cls-bar" style="background:${c.bar};">
+          ${barBadge}
+        </div>
+        ${rowsHtml}`;
+    }
+    secEl.innerHTML = html;
+  } else {
+    const cMeta = classes.find(x => x.key === cf) || { name: cf, bar: '#141418', accent: '#e4e4e7', pillText: '#111', logo: '' };
+    const members = drivers.filter(d => d.classKey === cf);
+    const top3 = members.slice(0, 3);
+    const clsPages = Math.max(1, Math.ceil(Math.max(0, members.length - 3) / 17));
+    const curPage = (dir.towerPage || 0) % clsPages;
+    const startIdx = 3 + curPage * 17;
+    const field = members.slice(startIdx, startIdx + 17);
+    const tallBadge = cMeta.logo
+      ? `<img class="imsa-cls-logo" src="${cMeta.logo}" alt="${cMeta.name}" />`
+      : `<div class="imsa-cls-pill"><span style="color:${cMeta.pillText || cMeta.bar}">${cMeta.name}</span></div>`;
+    html = `
+      <div class="imsa-cls-bar tall" style="background:${cMeta.bar};">
+        ${tallBadge}
+      </div>
+      ${top3.map(d => buildTowerRow(d, dir, true)).join('')}
+      ${(curPage > 0 && field.length > 0) ? '<div class="tower-pinned-divider" style="background:' + (cMeta.accent || '#E84A10') + '"></div>' : ''}
+      ${field.map(d => buildTowerRow(d, dir, true)).join('')}`;
+    secEl.innerHTML = html;
+  }
+
+  // Cascading Pit Exit Stack
+  const showPitStack = !boardOpen && !!dir.widgets.pitPopup;
+  document.getElementById('pit-exit-stack').classList.toggle('hidden', !showPitStack);
+  if (showPitStack && Array.isArray(sim.pitExits)) {
+    for (const ev of sim.pitExits) enqueuePitExit(ev);
+  }
+
+  // Selected Driver Card (Compact 4-Class)
+  const followed = drivers.find(d => d.isFollowed) || drivers[0];
+  if (followed) {
+    document.getElementById('lt-cls-edge').style.background = followed.classAccent || followed.classColor || '#E84A10';
+    document.getElementById('lt-num').textContent = followed.num;
+    document.getElementById('lt-name').textContent = followed.name;
+    document.getElementById('lt-pos').textContent = `P${followed.classPos || followed.pos}`;
+    const cSlot = document.getElementById('lt-cls-slot');
+    cSlot.innerHTML = followed.classLogo
+      ? `<img class="lt-cls-logo" src="${followed.classLogo}" alt="${followed.className || ''}" />`
+      : `<span class="lt-cls-pill" style="background:${followed.classColor || '#141418'};border-color:${followed.classAccent || 'rgba(255,255,255,0.35)'};">${followed.className || 'IMSA'}</span>`;
+
+    document.getElementById('lt-car-model').textContent = followed.carName || 'IMSA INVITATIONAL';
+    document.getElementById('lt-cam').textContent = sim.session.cameraTab;
+    document.getElementById('lt-mfg-crest').innerHTML = mfgHtml(followed, 'lg');
+
+    const intEl = document.getElementById('lt-interval');
+    intEl.classList.remove('pit', 'tow');
+    if (followed.isTowing) {
+      intEl.textContent = followed.towTime >= 1 ? `TOW ${Math.floor(followed.towTime)}s` : 'TOW';
+      intEl.classList.add('tow');
+    } else if (followed.inPits) {
+      intEl.textContent = `PIT ${(followed.pitTime || 0).toFixed(1)}s`;
+      intEl.classList.add('pit');
+    } else {
+      intEl.textContent = followed.classInt || followed.int || '--';
+    }
+
+    const bestEl = document.getElementById('lt-best');
+    bestEl.textContent = followed.best || '--.---';
+    bestEl.classList.toggle('fl', !!followed.classFL);
+
+    // In-Class Battle Box
+    const sameClass = drivers.filter(d => d.classKey === followed.classKey);
+    if (sameClass.length >= 2) {
+      const fIdx = sameClass.indexOf(followed);
+      const carA = fIdx === 0 ? sameClass[0] : sameClass[fIdx - 1];
+      const carB = fIdx === 0 ? sameClass[1] : sameClass[fIdx];
+      const bSlot = document.getElementById('bb-cls-slot');
+      bSlot.innerHTML = carA.classLogo
+        ? `<img src="${carA.classLogo}" alt="${carA.className}" style="height:22px;max-width:96px;object-fit:contain;display:block;" />`
+        : `<span class="bb-cls-pill" style="background:${carA.classColor}">${carA.className}</span>`;
+      document.getElementById('bb-title').textContent = `BATTLE FOR P${carA.classPos}`;
+      document.getElementById('bb-num-a').textContent = carA.num;
+      document.getElementById('bb-pos-a').textContent = `${carA.className} P${carA.classPos}`;
+      document.getElementById('bb-name-a').textContent = carA.name;
+      document.getElementById('bb-car-a').textContent = carA.carName || `START P${carA.classStart}`;
+      document.getElementById('bb-last-a').textContent = `LAST: ${carA.last}`;
+      document.getElementById('bb-num-b').textContent = carB.num;
+      document.getElementById('bb-pos-b').textContent = `${carB.className} P${carB.classPos}`;
+      document.getElementById('bb-name-b').textContent = carB.name;
+      document.getElementById('bb-car-b').textContent = carB.carName || `START P${carB.classStart}`;
+      document.getElementById('bb-last-b').textContent = `LAST: ${carB.last}`;
+      document.getElementById('bb-gap-val').textContent = `${(carB.classIntSec || 0).toFixed(3)}s`;
+
+      const deltaEl = document.getElementById('bb-delta');
+      if (carA.lastSec > 0 && carB.lastSec > 0) {
+        const diff = carB.lastSec - carA.lastSec;
+        if (Math.abs(diff) < 0.02) { deltaEl.textContent = 'MATCHING PACE'; deltaEl.style.color = '#e4e4e7'; }
+        else if (diff < 0) { deltaEl.textContent = `P${carB.classPos} CLOSING ${Math.abs(diff).toFixed(3)}s / LAP`; deltaEl.style.color = '#22c55e'; }
+        else { deltaEl.textContent = `P${carA.classPos} PULLING +${diff.toFixed(3)}s / LAP`; deltaEl.style.color = '#f97316'; }
+      } else {
+        deltaEl.textContent = 'LIVE IN-CLASS INTERVAL'; deltaEl.style.color = '#a1a1aa';
+      }
+    }
+  }
+
+  // Full-Screen Boards
+  const bd = document.getElementById('w-board');
+  const gridEl = document.getElementById('bd-grid');
+  const trackEl = document.getElementById('bd-track-layout');
+  const flEl = document.getElementById('bd-fastest-lap');
+
+  if (!boardOpen) {
+    bd.classList.add('hidden');
+  } else {
+    bd.classList.remove('hidden');
+    const bc = dir.boardClass || 'ALL';
+    const bcSuffix = bc === 'ALL' ? 'ALL CLASSES' : bc;
+    const meta = {
+      TRACK:     ['TRACK & CONDITIONS', 'CIRCUIT LAYOUT',          'LIVE WEATHER & TRACK STATE'],
+      GRID:      ['STARTING GRID',      `POS / CLASS / DRIVER`,    'QUALIFYING TIME'],
+      RESULTS:   ['RACE RESULTS',       `POS / CLASS / DRIVER`,    'GAIN • GAP'],
+      STANDINGS: ['SEASON STANDINGS',   `POS / CLASS / DRIVER`,    'POINTS']
+    }[dir.board] || ['RACE RESULTS', 'POS / CLASS / DRIVER', 'GAP'];
+
+    document.getElementById('bd-title').textContent = meta[0];
+    document.getElementById('bd-sub').textContent = `IMSA INVITATIONAL • ${bcSuffix} • ${sim.track.name}`;
+    document.getElementById('bd-bar-left').textContent = meta[1];
+    document.getElementById('bd-col-label').textContent = meta[2];
+
+    const seriesTagEl = document.querySelector('.bd-series-tag');
+    const cInfo = bc !== 'ALL' ? classes.find(x => x.key === bc) : null;
+    if (cInfo && cInfo.logo && dir.board !== 'TRACK') {
+      seriesTagEl.innerHTML = `<img src="${cInfo.logo}" alt="${cInfo.name}" style="height:46px;max-width:240px;object-fit:contain;display:block;" />`;
+    } else {
+      seriesTagEl.innerHTML = `<img src="/assets/png/icons/imsa_invitational_logo.png" alt="IMSA Invitational" style="height:74px;max-width:250px;object-fit:contain;display:block;" />`;
+    }
+
+    const flClass = bc === 'ALL'
+      ? sim.session.fastestLapText
+      : (classes.find(x => x.key === bc)?.fastestLapText || sim.session.fastestLapText);
+    flEl.textContent = flClass || '';
+    flEl.style.display = (dir.board === 'RESULTS' && flClass) ? 'inline' : 'none';
+
+    if (dir.board === 'TRACK') {
+      gridEl.style.display = 'none';
+      trackEl.style.display = 'grid';
+      const cfgParts = [sim.track.config, sim.track.turns].filter(Boolean).join('  •  ');
+      document.getElementById('bd-map-cfg').textContent = cfgParts || sim.track.name;
+      document.getElementById('wx-air').textContent = sim.track.airTemp;
+      document.getElementById('wx-trk').textContent = sim.track.trackTemp;
+      document.getElementById('wx-state').textContent = sim.track.trackState;
+      document.getElementById('wx-wind').textContent = sim.track.wind;
+      document.getElementById('wx-skies').textContent = sim.track.skiesHumidity;
+      document.getElementById('wx-len').textContent = sim.track.lengthSurface;
+      if (sim.track.id) loadTrackMap(sim.track.id, sim.track.name);
+    } else {
+      trackEl.style.display = 'none';
+      gridEl.style.display = 'grid';
+
+      if (dir.board === 'STANDINGS') {
+        let rows = data.standings || [];
+        if (bc !== 'ALL') rows = rows.filter(r => r.className === bc);
+        gridEl.innerHTML = rows.slice(0, 20).map(r => `
+          <div class="bd-row">
+            <div class="bd-cls-bar" style="background:${r.classAccent || r.classColor}"></div>
+            <div class="bd-pos">${r.pos}</div>
+            <div class="bd-cls-slot">${r.classLogo ? `<img src="${r.classLogo}" alt="${r.className}" />` : `<div class="bd-cls-pill" style="background:${r.classColor}">${r.className}</div>`}</div>
+            <div class="bd-num">${r.num}</div>
+            <div class="bd-mfg">${r.mfgLogo ? `<img src="${r.mfgLogo}" style="max-width:32px;max-height:24px;object-fit:contain;"/>` : ''}</div>
+            <div class="bd-drv">${r.name}</div>
+            <div class="bd-delta"></div>
+            <div class="bd-stat">${r.points} PTS</div>
+          </div>`).join('');
+      } else {
+        let list = bc === 'ALL' ? [...drivers] : drivers.filter(d => d.classKey === bc);
+        if (dir.board === 'GRID') {
+          list.sort((a, b) => (bc === 'ALL' ? (a.start - b.start) : (a.classStart - b.classStart)));
+        }
+        gridEl.innerHTML = list.slice(0, 20).map((d, idx) => {
+          const pDisp = bc === 'ALL' ? (dir.board === 'GRID' ? d.start : d.pos) : (dir.board === 'GRID' ? d.classStart : d.classPos);
+          const gVal = bc === 'ALL' ? (d.start - d.pos) : (d.classStart - d.classPos);
+          const deltaHtml = dir.board === 'RESULTS'
+            ? (gVal > 0 ? `<div class="bd-delta up">▲${gVal}</div>` : (gVal < 0 ? `<div class="bd-delta dn">▼${Math.abs(gVal)}</div>` : `<div class="bd-delta" style="color:#71717a">—</div>`))
+            : `<div class="bd-delta"></div>`;
+          const stat = dir.board === 'GRID' ? d.best : (bc === 'ALL' ? d.gap : d.classGap);
+          return `
+            <div class="bd-row">
+              <div class="bd-cls-bar" style="background:${d.classAccent || d.classColor}"></div>
+              <div class="bd-pos">${pDisp}</div>
+              <div class="bd-cls-slot">${d.classLogo ? `<img src="${d.classLogo}" alt="${d.className}" />` : `<div class="bd-cls-pill" style="background:${d.classColor}">${d.className}</div>`}</div>
+              <div class="bd-num">${d.num}</div>
+              <div class="bd-mfg">${mfgHtml(d, 'sm')}</div>
+              <div class="bd-drv">${d.name}</div>
+              ${deltaHtml}
+              <div class="bd-stat">${stat}</div>
+            </div>`;
+        }).join('');
+      }
+    }
+  }
+}
+
+// 60fps Seamless 4-Class Bottom Scrolling Ticker
+let tickerOffset = 0, tickerLastFrame = 0, tickerLastUpdate = 0;
+function updateBottomTicker(drivers, classes, session, colMode) {
+  const now = performance.now();
+  if (now - tickerLastUpdate < 2000 && document.getElementById('tk-set-a').childElementCount > 0) return;
+  tickerLastUpdate = now;
+  document.getElementById('tk-anchor').textContent = `IMSA • ${session.clockPrimary || session.label}`;
+  const listClasses = classes.length ? classes : [{ key: 'ALL', name: 'IMSA', bar: '#141418', accent: '#e4e4e7', logo: '' }];
+  let html = '';
+  for (const c of listClasses) {
+    const members = c.key === 'ALL' ? drivers : drivers.filter(d => d.classKey === c.key);
+    if (!members.length) continue;
+    const badge = c.logo ? `<img src="${c.logo}" alt="${c.name}" />` : `<span style="font-weight:900;font-style:italic;">${c.name}</span>`;
+    html += `<div class="tk-cls-sep" style="background:${c.bar};">${badge}</div>`;
+    for (const d of members) {
+      const val = getClassColVal(d, colMode);
+      const vCls = d.isTowing ? 'tow' : (d.inPits ? 'pit' : (d.classFL ? 'fl' : ''));
+      const mfg = d.mfgLogo ? `<span class="tk-mfg"><img src="${d.mfgLogo}" alt="" /></span>` : '';
+      html += `<div class="tk-item">
+        <span class="tk-bar" style="background:${d.classAccent || d.classColor}"></span>
+        <span class="tk-pos ${(d.classPos || d.pos) === 1 ? 'ldr' : ''}">P${d.classPos || d.pos}</span>
+        ${mfg}
+        <span class="tk-num">#${d.num}</span>
+        <span class="tk-name">${d.name}</span>
+        <span class="tk-val ${vCls}">${val}</span>
+      </div>`;
+    }
+  }
+  document.getElementById('tk-set-a').innerHTML = html;
+  document.getElementById('tk-set-b').innerHTML = html;
+}
+function stepTicker(ts) {
+  if (!tickerLastFrame) tickerLastFrame = ts;
+  const dt = Math.min(0.05, (ts - tickerLastFrame) / 1000);
+  tickerLastFrame = ts;
+  const el = document.getElementById('w-ticker');
+  const setA = document.getElementById('tk-set-a');
+  const rail = document.getElementById('tk-rail');
+  if (el && !el.classList.contains('hidden') && setA && rail) {
+    const w = setA.offsetWidth;
+    if (w > 50) {
+      tickerOffset -= 115 * dt;
+      if (tickerOffset <= -w) tickerOffset += w;
+      rail.style.transform = `translate3d(${tickerOffset.toFixed(1)}px, 0, 0)`;
+    }
+  }
+  requestAnimationFrame(stepTicker);
+}
+requestAnimationFrame(stepTicker);
+
+const IS_EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (IS_EMBED) {
+  window.addEventListener('message', (ev) => {
+    if (ev.data && ev.data.type === 'eor_state' && ev.data.payload) {
+      try { render(ev.data.payload); } catch (e) {}
+    }
+  });
+} else {
+  async function pollLoop() {
+    while (true) {
+      try {
+        const r = await fetch('/api/state?series=imsa', { cache: 'no-store' });
+        if (r.ok) render(await r.json());
+      } catch (e) {}
+      await new Promise(res => setTimeout(res, 100));
+    }
+  }
+  pollLoop();
+}
+</script>
+</body>
+</html>
