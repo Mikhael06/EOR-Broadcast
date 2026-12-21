@@ -105,15 +105,28 @@
   }
   .tower-row.tall { height: 47px; }
   .tower-row-body {
-    width: 420px; height: 100%; position: relative;
+    width: 420px; height: 100%; position: relative; overflow: hidden;
     background: rgba(12, 13, 17, 0.94);
     border-bottom: 1px solid rgba(255,255,255,0.08);
     display: flex; align-items: center;
   }
+  .tower-row-body > * { position: relative; z-index: 1; }
   .tower-row.leader .tower-row-body   { background: linear-gradient(90deg, rgba(28,30,36,0.97) 0%, rgba(14,15,20,0.96) 100%); }
   .tower-row.selected .tower-row-body { background: linear-gradient(90deg, rgba(232,74,16,0.34) 0%, rgba(16,17,22,0.96) 100%); }
   .tower-row.pitting .tower-row-body  { background: rgba(22, 23, 28, 0.90); color: #9ca3af; }
   .tower-row.towing .tower-row-body   { background: rgba(24, 22, 16, 0.92); color: #fde68a; }
+  /* Subtle checkered flag fade on far right of finished driver rows, fading smoothly toward name */
+  .tower-row.finished .tower-row-body::after {
+    content: '';
+    position: absolute; top: 0; right: 0; bottom: 0; width: 220px;
+    pointer-events: none; z-index: 0;
+    background-image: repeating-conic-gradient(rgba(255, 255, 255, 0.25) 0% 25%, rgba(0, 0, 0, 0.20) 0% 50%);
+    background-size: 16px 16px;
+    background-position: right top;
+    -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 38%, rgba(0,0,0,0.16) 72%, rgba(0,0,0,0) 100%);
+    mask-image: linear-gradient(to left, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 38%, rgba(0,0,0,0.16) 72%, rgba(0,0,0,0) 100%);
+  }
+  .tower-row.finished .row-data { text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
   .tower-row.empty .tower-row-body    { background: rgba(34, 36, 42, 0.62); color: transparent; }
   .tower-row.empty .row-cls-stripe    { opacity: 0.28; }
   .tower-row.empty .row-pos           { border-right-color: rgba(255,255,255,0.08); }
@@ -826,6 +839,7 @@ function buildTowerRow(d, dir, tall, pinnedDividerColor) {
     tall ? 'tall' : '',
     isClassLdr ? 'leader' : '',
     d.isFollowed ? 'selected' : '',
+    d.finished ? 'finished' : '',
     d.isTowing ? 'towing' : ((d.badge === 'pit' || d.badge === 'out') ? 'pitting' : '')
   ].join(' ');
   const mid = dir.towerIcon === 'CARNUM'

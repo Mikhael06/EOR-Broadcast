@@ -1409,6 +1409,7 @@ class IRacingTelemetryBridge:
                     "pits": f"{d['pits']}P",
                     "inPits": d["inPits"],
                     "isTowing": d["isTowing"],
+                    "finished": bool(d["finished"]),
                     "hasMeatball": d["hasMeatball"],
                     "localCaution": d["localCaution"],
                     "towTime": round(d["towTime"], 1),
