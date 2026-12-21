@@ -147,13 +147,7 @@
 
   .tower-pinned-divider { width: 420px; height: 3px; background: var(--accent); opacity: 0.9; }
 
-  /* Dynamic hugging footer automatically sits directly beneath last visible car on EVERY page! */
-  .tower-footer {
-    width: 420px; height: 32px;
-    background: url('/assets/png/tower/tower_footer_paging.png') no-repeat 0 0 / 420px 32px;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 2px 14px 0 14px; font-size: 14px; font-weight: 700; letter-spacing: 1.2px; color: #cbd5e1;
-  }
+  .tower-bottom-edge { width: 420px; height: 3px; background: var(--accent); opacity: 0.9; }
 
   /* =====================================================================
      2. WIDE CAUTION BANNER (Top Center: X=900, Y=64, W=760, H=68)
@@ -488,11 +482,7 @@
     <div id="tower-rows-top3"></div>
     <div class="tower-pinned-divider" id="pinned-divider" style="display:none"></div>
     <div id="tower-rows-field"></div>
-
-    <div class="tower-footer" id="tower-footer">
-      <span id="lbl-tower-page">P1–P20</span>
-      <span id="lbl-tower-mode">INTERVAL</span>
-    </div>
+    <div class="tower-bottom-edge"></div>
   </div>
 
   <!-- 2. WIDE CAUTION BANNER -->
@@ -864,17 +854,6 @@ function render(data) {
   document.getElementById('tower-rows-top3').innerHTML = top3.map(rowHtml).join('');
   document.getElementById('tower-rows-field').innerHTML = field.map(rowHtml).join('');
   document.getElementById('pinned-divider').style.display = (dir.towerPage > 0 && field.length > 0) ? 'block' : 'none';
-
-  // Footer text (hugs directly below last row automatically because it's in normal flex/block flow!)
-  const totalPages = Math.max(1, Math.ceil(Math.max(0, drivers.length - 3) / 17));
-  if (totalPages === 1) {
-    document.getElementById('lbl-tower-page').textContent = `P1–P${drivers.length}  •  ${drivers.length} CARS`;
-  } else {
-    const endPos = Math.min(drivers.length, startIdx + field.length);
-    document.getElementById('lbl-tower-page').textContent =
-      `P1–P3 + P${startIdx + 1}–P${endPos}  (${dir.towerPage + 1}/${totalPages})`;
-  }
-  document.getElementById('lbl-tower-mode').textContent = dir.colMode;
 
   // Cascading Pit Exit Stack (ONLY triggers when a driver leaves pit lane!)
   const showPitStack = !boardOpen && !!dir.widgets.pitPopup;
