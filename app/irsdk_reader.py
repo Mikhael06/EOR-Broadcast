@@ -519,6 +519,7 @@ class IRacingTelemetryBridge:
         self._pit_exit_events: List[Dict[str, Any]] = []
         self._next_pit_event_id: int = 1
         self._start_pos_map: Dict[int, int] = {}
+        self._qual_time_map: Dict[int, float] = {}
         self._last_session_num: int = -1
         self._lock = threading.Lock()
 
@@ -607,21 +608,61 @@ class IRacingTelemetryBridge:
             return default
 
     def _refresh_grid_map(self) -> None:
+        """
+        Populate true race starting grid positions and qualifying times.
+        Priority:
+          1. QualifyResultsInfo.Results (iRacing's authoritative Race Starting Grid, 0-based Position)
+          2. Any Qualifying session's ResultsPositions in SessionInfo.Sessions (1-based Position)
+        Never overwrites with mid-race or final Race ResultsPositions!
+        """
+        new_grid: Dict[int, int] = {}
+        new_qtime: Dict[int, float] = {}
+
+        # 1. Authoritative Race Starting Grid (QualifyResultsInfo.Results)
+        qri = self._session_yaml.get("QualifyResultsInfo", {})
+        q_results = qri.get("Results", []) if isinstance(qri, dict) else []
+        if isinstance(q_results, list) and q_results:
+            valid_entries = [e for e in q_results if isinstance(e, dict) and "CarIdx" in e]
+            if valid_entries:
+                raw_positions = [int(e.get("Position", i)) for i, e in enumerate(valid_entries)]
+                base_offset = 1 if min(raw_positions) == 0 else 0
+                for idx, entry in enumerate(valid_entries):
+                    cidx = int(entry["CarIdx"])
+                    gpos = int(entry.get("Position", idx)) + base_offset
+                    if cidx >= 0 and gpos > 0:
+                        new_grid[cidx] = gpos
+                    ft = float(entry.get("FastestTime", -1.0) or -1.0)
+                    if cidx >= 0 and ft > 0:
+                        new_qtime[cidx] = ft
+
+        # 2. Fallback / supplement from Qualifying session ResultsPositions
         sessions = self._session_yaml.get("SessionInfo", {}).get("Sessions", [])
-        if not isinstance(sessions, list):
-            return
-        for sess in sessions:
-            if not isinstance(sess, dict):
-                continue
-            stype = str(sess.get("SessionType", "")).lower()
-            if "race" in stype:
-                pos_list = sess.get("ResultsPositions", [])
-                if isinstance(pos_list, list):
-                    for idx, entry in enumerate(pos_list):
-                        if isinstance(entry, dict) and "CarIdx" in entry:
-                            cidx = int(entry["CarIdx"])
-                            if cidx not in self._start_pos_map:
-                                self._start_pos_map[cidx] = int(entry.get("Position", idx + 1))
+        if isinstance(sessions, list):
+            for sess in sessions:
+                if not isinstance(sess, dict):
+                    continue
+                stype = f"{sess.get('SessionType', '')} {sess.get('SessionName', '')}".lower()
+                if "qual" in stype:
+                    pos_list = sess.get("ResultsPositions", [])
+                    if isinstance(pos_list, list) and pos_list:
+                        for idx, entry in enumerate(pos_list):
+                            if isinstance(entry, dict) and "CarIdx" in entry:
+                                cidx = int(entry["CarIdx"])
+                                if cidx < 0:
+                                    continue
+                                if cidx not in new_grid:
+                                    qpos = int(entry.get("Position", idx + 1) or (idx + 1))
+                                    if qpos > 0:
+                                        new_grid[cidx] = qpos
+                                if cidx not in new_qtime:
+                                    ft = float(entry.get("FastestTime", -1.0) or -1.0)
+                                    if ft > 0:
+                                        new_qtime[cidx] = ft
+
+        if new_grid:
+            self._start_pos_map = new_grid
+        if new_qtime:
+            self._qual_time_map = new_qtime
 
     def _refresh_pictures_index(self) -> None:
         now = time.time()
@@ -750,6 +791,9 @@ class IRacingTelemetryBridge:
                 self._seen_positive_time_rem = False
                 self._time_expired_leader_comp = None
                 self._pit_exit_events.clear()
+                self._start_pos_map.clear()
+                self._qual_time_map.clear()
+                self._refresh_grid_map()
 
             sess_time = float(self._read_var("SessionTime", boff, 0.0) or 0.0)
             sess_state = int(self._read_var("SessionState", boff, 4) or 4)
@@ -915,6 +959,14 @@ class IRacingTelemetryBridge:
                             cam_group_name = gname
 
             cam_tab = self._map_camera_tab(cam_group_name)
+
+            # If a race has NO QualifyResultsInfo (e.g. practice-only or random grid),
+            # snapshot the starting grid ONCE while gridding / before anyone completes Lap 1.
+            if sess_label == "RACE" and not self._start_pos_map and (sess_state < 4 or max_comp_lap == 0):
+                for cidx_i, p_val in enumerate(pos_arr):
+                    pv = int(p_val or 0)
+                    if pv > 0:
+                        self._start_pos_map[cidx_i] = pv
 
             # Build driver list (exclude pace car & spectators)
             raw_drivers: List[Dict[str, Any]] = []
@@ -1137,7 +1189,8 @@ class IRacingTelemetryBridge:
                     "fullName": clean_user_name,
                     "ir": f"{irating:,}" if irating > 0 else "--",
                     "pos": pos,
-                    "startPos": self._start_pos_map.get(cidx, pos),
+                    "startPos": self._start_pos_map.get(cidx, 0),
+                    "qualTime": format_lap_time(self._qual_time_map.get(cidx, 0.0)),
                     "lap": max(0, cur_lap),
                     "lapsCompleted": max(0, comp_lap),
                     "distPct": dist_pct,
@@ -1383,6 +1436,7 @@ class IRacingTelemetryBridge:
                     "custId": d["custId"],
                     "pos": live_pos,
                     "start": d["startPos"],
+                    "qualTime": d.get("qualTime", "--.---"),
                     "classPos": d.get("classPos", live_pos),
                     "classStart": d.get("classStart", d["startPos"]),
                     "classKey": d["classKey"],

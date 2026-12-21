@@ -378,7 +378,7 @@
   }
   .bd-mfg { width: 58px; display: flex; justify-content: center; align-items: center; }
   .bd-drv { flex: 1; font-size: 26px; font-weight: 700; letter-spacing: 0.6px; padding-top: 3px; }
-  .bd-delta { width: 78px; text-align: center; font-size: 21px; font-weight: 800; padding-top: 3px; }
+  .bd-delta { width: 84px; text-align: center; font-size: 21px; font-weight: 800; padding-top: 3px; white-space: nowrap; }
   .bd-delta.up { color: #22c55e; }
   .bd-delta.dn { color: #ef4444; }
   .bd-stat {
@@ -1007,7 +1007,9 @@ function render(data) {
           const diff = d.start - d.pos;
           const dCls = diff > 0 ? 'up' : diff < 0 ? 'dn' : '';
           const dTxt = dir.board === 'RESULTS' ? (diff > 0 ? `▲ +${diff}` : diff < 0 ? `▼ ${diff}` : '—') : '';
-          const stat = dir.board === 'GRID' ? d.best : d.gap;
+          const stat = dir.board === 'GRID'
+            ? ((d.qualTime && d.qualTime !== '--.---') ? d.qualTime : (d.best || 'NO TIME'))
+            : d.gap;
           return `
             <div class="bd-row">
               <div class="bd-pos">${posShow}</div>

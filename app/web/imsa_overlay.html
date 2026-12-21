@@ -437,7 +437,7 @@
   }
   .bd-mfg { width: 52px; display: flex; justify-content: center; align-items: center; }
   .bd-drv { flex: 1; font-size: 24px; font-weight: 700; letter-spacing: 0.5px; padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bd-delta { width: 68px; text-align: center; font-size: 20px; font-weight: 800; padding-top: 3px; }
+  .bd-delta { width: 84px; text-align: center; font-size: 20px; font-weight: 800; padding-top: 3px; white-space: nowrap; }
   .bd-delta.up { color: #22c55e; }
   .bd-delta.dn { color: #ef4444; }
   .bd-stat {
@@ -1113,9 +1113,11 @@ function render(data) {
           const pDisp = bc === 'ALL' ? (dir.board === 'GRID' ? d.start : d.pos) : (dir.board === 'GRID' ? d.classStart : d.classPos);
           const gVal = bc === 'ALL' ? (d.start - d.pos) : (d.classStart - d.classPos);
           const deltaHtml = dir.board === 'RESULTS'
-            ? (gVal > 0 ? `<div class="bd-delta up">▲${gVal}</div>` : (gVal < 0 ? `<div class="bd-delta dn">▼${Math.abs(gVal)}</div>` : `<div class="bd-delta" style="color:#71717a">—</div>`))
+            ? (gVal > 0 ? `<div class="bd-delta up">▲ +${gVal}</div>` : (gVal < 0 ? `<div class="bd-delta dn">▼ -${Math.abs(gVal)}</div>` : `<div class="bd-delta" style="color:#71717a">—</div>`))
             : `<div class="bd-delta"></div>`;
-          const stat = dir.board === 'GRID' ? d.best : (bc === 'ALL' ? d.gap : d.classGap);
+          const stat = dir.board === 'GRID'
+            ? ((d.qualTime && d.qualTime !== '--.---') ? d.qualTime : (d.best || 'NO TIME'))
+            : (bc === 'ALL' ? d.gap : d.classGap);
           return `
             <div class="bd-row">
               <div class="bd-cls-bar" style="background:${d.classAccent || d.classColor}"></div>
