@@ -631,17 +631,24 @@ class BroadcastState:
             "classes": list(snap.get("classes") or []),
         }
 
+    def _safe_read_live(self) -> Dict[str, Any] | None:
+        try:
+            return self.bridge.read_snapshot()
+        except Exception as exc:
+            print(f"[EOR] Live telemetry read error: {exc}")
+            return None
+
     def tick_all(self) -> None:
         now = time.time()
         need_live = any(self.directors[s]["sourceMode"] in ("AUTO", "LIVE") for s in VALID_SERIES)
-        live = self.bridge.read_snapshot() if need_live else None
+        live = self._safe_read_live() if need_live else None
         for s in VALID_SERIES:
             self._tick_series(s, now, live)
 
     def tick_series(self, series: str) -> Dict[str, Any]:
         s = self.norm_series(series)
         now = time.time()
-        live = self.bridge.read_snapshot() if self.directors[s]["sourceMode"] in ("AUTO", "LIVE") else None
+        live = self._safe_read_live() if self.directors[s]["sourceMode"] in ("AUTO", "LIVE") else None
         return self._tick_series(s, now, live)
 
     def _tick_series(self, series: str, now: float, live: Dict[str, Any] | None) -> Dict[str, Any]:

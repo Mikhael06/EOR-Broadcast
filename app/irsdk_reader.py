@@ -1267,6 +1267,9 @@ class IRacingTelemetryBridge:
             for d in raw_drivers:
                 class_groups.setdefault(d["classKey"], []).append(d)
 
+            # Compute overall fallback lap time BEFORE per-class loop (needed when a class has 0 timed laps yet!)
+            avg_lap = best_overall_lap if best_overall_lap < 999999.0 else 128.0
+
             class_best_idx: Dict[str, int] = {}
             class_best_lap: Dict[str, float] = {}
             class_summaries: List[Dict[str, Any]] = []
@@ -1360,7 +1363,6 @@ class IRacingTelemetryBridge:
 
             # Assign live overall positions & compute thousandths Interval & Gap
             leader = raw_drivers[0] if raw_drivers else None
-            avg_lap = best_overall_lap if best_overall_lap < 999999.0 else 128.0
             drivers_out: List[Dict[str, Any]] = []
 
             for i, d in enumerate(raw_drivers):
