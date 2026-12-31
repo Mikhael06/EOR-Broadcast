@@ -1361,6 +1361,69 @@ class IRacingTelemetryBridge:
                     "fastestLapText": fl_str,
                 })
 
+            # Compute combined GT (GTD PRO + GTD) overall order, intervals, gaps & fastest lap
+            gt_members = [d for d in raw_drivers if d["classKey"] in ("GTD PRO", "GTD")]
+            gt_best = 999999.0
+            gt_best_idx = -1
+            for m in gt_members:
+                if 0 < m["bestLapSec"] < gt_best:
+                    gt_best = m["bestLapSec"]
+                    gt_best_idx = m["carIdx"]
+            gt_ldr = gt_members[0] if gt_members else None
+            gt_avg_lap = gt_best if gt_best < 999999.0 else avg_lap
+            for gi, m in enumerate(gt_members):
+                gpos = gi + 1
+                m["gtPos"] = gpos
+                m["gtFL"] = (m["carIdx"] == gt_best_idx and gt_best < 999999.0)
+                if m["out"]:
+                    m["gtInt"] = "OUT"
+                    m["gtGap"] = "OUT"
+                    m["gtIntSec"] = 0.0
+                elif gpos == 1:
+                    m["gtInt"] = "LDR"
+                    m["gtGap"] = "LDR"
+                    m["gtIntSec"] = 0.0
+                else:
+                    g_ahead = gt_members[gi - 1]
+                    if sess_label == "RACE":
+                        if m["finished"] and gt_ldr:
+                            ldr_l = gt_ldr["officialLaps"]
+                            m_l = m["officialLaps"]
+                            a_l = g_ahead["officialLaps"]
+                            if m_l < ldr_l:
+                                m["gtGap"] = f"+{ldr_l - m_l}L"
+                            elif m["officialTime"] >= 0.0 and gt_ldr["officialTime"] >= 0.0:
+                                m["gtGap"] = f"-{max(0.0, m['officialTime'] - gt_ldr['officialTime']):.3f}"
+                            else:
+                                m["gtGap"] = "--.---"
+                            if m_l < a_l:
+                                m["gtIntSec"] = 0.0
+                                m["gtInt"] = f"-{a_l - m_l}L"
+                            elif m["officialTime"] >= 0.0 and g_ahead["officialTime"] >= 0.0:
+                                m["gtIntSec"] = max(0.0, m["officialTime"] - g_ahead["officialTime"])
+                                m["gtInt"] = f"-{m['gtIntSec']:.3f}"
+                            else:
+                                m["gtIntSec"] = 0.0
+                                m["gtInt"] = "--.---"
+                        else:
+                            g_g = self._calc_time_gap(gt_ldr, m, gt_avg_lap)
+                            g_i = self._calc_time_gap(g_ahead, m, gt_avg_lap)
+                            l_ldr = max(0, int(gt_ldr["progress"] - m["progress"])) if gt_ldr and m["progress"] > 0 else 0
+                            l_ahd = max(0, int(g_ahead["progress"] - m["progress"])) if m["progress"] > 0 else 0
+                            m["gtGap"] = f"+{l_ldr}L" if l_ldr >= 1 else f"-{g_g:.3f}"
+                            m["gtInt"] = f"-{l_ahd}L" if l_ahd >= 1 else f"-{g_i:.3f}"
+                            m["gtIntSec"] = round(g_i, 3)
+                    else:
+                        if m["bestLapSec"] > 0 and gt_ldr and gt_ldr["bestLapSec"] > 0:
+                            m["gtGap"] = f"+{max(0.0, m['bestLapSec'] - gt_ldr['bestLapSec']):.3f}"
+                            g_i = max(0.0, m["bestLapSec"] - g_ahead["bestLapSec"]) if g_ahead["bestLapSec"] > 0 else 0.0
+                            m["gtInt"] = f"+{g_i:.3f}"
+                            m["gtIntSec"] = round(g_i, 3)
+                        else:
+                            m["gtGap"] = "--.---"
+                            m["gtInt"] = "--.---"
+                            m["gtIntSec"] = 0.0
+
             # Assign live overall positions & compute thousandths Interval & Gap
             leader = raw_drivers[0] if raw_drivers else None
             drivers_out: List[Dict[str, Any]] = []
@@ -1459,6 +1522,11 @@ class IRacingTelemetryBridge:
                     "classIntSec": d.get("classIntSec", round(interval_sec, 3)),
                     "classGap": d.get("classGap", gap_str),
                     "classFL": (d["carIdx"] == class_best_idx.get(d["classKey"], -1)),
+                    "gtPos": d.get("gtPos", d.get("classPos", live_pos)),
+                    "gtInt": d.get("gtInt", d.get("classInt", interval_str)),
+                    "gtIntSec": d.get("gtIntSec", d.get("classIntSec", round(interval_sec, 3))),
+                    "gtGap": d.get("gtGap", d.get("classGap", gap_str)),
+                    "gtFL": bool(d.get("gtFL", False)),
                     "last": d["lastLap"],
                     "lastSec": d["lastLapSec"],
                     "best": d["bestLap"],

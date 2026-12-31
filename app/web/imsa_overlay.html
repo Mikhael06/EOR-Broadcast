@@ -82,6 +82,15 @@
     border-bottom: 1px solid rgba(0,0,0,0.45);
   }
   .imsa-cls-bar.tall { height: 46px; }
+  .imsa-cls-bar.gt-combined {
+    height: 46px;
+    background: linear-gradient(90deg, #b91c1c 0%, #1c1917 48%, #15803d 100%);
+    gap: 16px;
+  }
+  .imsa-cls-bar.gt-combined .imsa-cls-logo { height: 28px; max-width: 170px; }
+  .imsa-cls-bar.gt-combined .gt-comb-sep {
+    width: 2px; height: 24px; background: rgba(255,255,255,0.45); transform: skewX(-16deg);
+  }
   .imsa-cls-pill {
     background: #ffffff;
     transform: skewX(-16deg);
@@ -404,6 +413,11 @@
     position: absolute; right: 278px; top: 22px; height: 84px;
     display: flex; align-items: center; justify-content: flex-end;
   }
+  .bd-series-tag.full-lockup {
+    right: 10px; top: 7px; width: 326px; height: 115px;
+    background: #000000;
+    padding-right: 26px;
+  }
   .bd-bar {
     position: absolute; left: 0; top: 124px; width: 1960px; height: 46px;
     display: flex; align-items: center; justify-content: space-between; padding: 3px 64px 0 64px;
@@ -687,16 +701,16 @@ function fitStage() {
 window.addEventListener('resize', fitStage);
 fitStage();
 
-function getClassColVal(d, mode) {
+function getClassColVal(d, mode, useCombinedGt=false) {
   if (d.badge === 'out') return 'OUT';
   if (d.isTowing) return d.towTime >= 1 ? `TOW ${Math.floor(d.towTime)}s` : 'TOW';
   if (d.inPits) return `${(d.pitTime || 0).toFixed(1)}s`;
   switch (mode) {
-    case 'GAP':     return d.classGap || d.gap;
+    case 'GAP':     return useCombinedGt ? (d.gtGap || d.gap) : (d.classGap || d.gap);
     case 'LASTLAP': return d.last;
     case 'BESTLAP': return d.best;
     case 'PITS':    return d.pits;
-    default:        return d.classInt || d.int;
+    default:        return useCombinedGt ? (d.gtInt || d.int) : (d.classInt || d.int);
   }
 }
 
@@ -832,8 +846,9 @@ function buildEmptyRow(classAccent, tall) {
     </div>`;
 }
 
-function buildTowerRow(d, dir, tall, pinnedDividerColor) {
-  const isClassLdr = (d.classPos || d.pos) === 1;
+function buildTowerRow(d, dir, tall, pinnedDividerColor, useCombinedGt=false) {
+  const dispPos = useCombinedGt ? (d.gtPos || d.classPos || d.pos) : (d.classPos || d.pos);
+  const isClassLdr = dispPos === 1;
   const cls = [
     'tower-row',
     tall ? 'tall' : '',
@@ -846,17 +861,18 @@ function buildTowerRow(d, dir, tall, pinnedDividerColor) {
     ? `<div class="row-carnum" style="border-left:2px solid ${d.classAccent || d.classColor}">#${d.num}</div>`
     : `<div class="row-mfg">${mfgHtml(d, 'sm')}</div>`;
   const dataCls = d.isTowing ? 'row-data tow-status' : (d.inPits ? 'row-data pit-timer' : 'row-data');
-  const bKey = d.badge === 'out' ? 'out' : (d.isTowing ? 'tow' : (d.inPits ? 'pit' : (d.classFL ? 'fl' : '')));
+  const isFl = useCombinedGt ? !!d.gtFL : !!d.classFL;
+  const bKey = d.badge === 'out' ? 'out' : (d.isTowing ? 'tow' : (d.inPits ? 'pit' : (isFl ? 'fl' : '')));
   const bTxt = bKey === 'pit' ? 'P' : (bKey === 'tow' ? 'TOW' : (bKey === 'fl' ? 'FL' : (bKey === 'out' ? 'OUT' : '')));
   const divStyle = pinnedDividerColor ? ` style="box-shadow:inset 0 -2px 0 ${pinnedDividerColor};"` : '';
   return `
     <div class="${cls}">
       <div class="tower-row-body"${divStyle}>
         <div class="row-cls-stripe" style="background:${d.classAccent || d.classColor}"></div>
-        <div class="row-pos">${d.classPos || d.pos}</div>
+        <div class="row-pos">${dispPos}</div>
         ${mid}
         <div class="row-name">${d.name}</div>
-        <div class="${dataCls}">${getClassColVal(d, dir.colMode)}</div>
+        <div class="${dataCls}">${getClassColVal(d, dir.colMode, useCombinedGt)}</div>
       </div>
       <div class="row-badge ${bKey}">${bTxt}</div>
     </div>`;
@@ -899,16 +915,21 @@ function render(data) {
   }
   document.getElementById('w-caution').classList.toggle('hidden', boardOpen || !sim.session.isCaution);
 
-  // Build 4-Class Stacked Tower OR Focused Single-Class Tower
+  // Build Multi-Class Split Towers (4-Class, Proto 2-Class, GT 2-Class), Combined GT Overall, OR Single-Class Focus
   const cf = dir.classFilter || 'ALL';
   const secEl = document.getElementById('imsa-tower-sections');
   let html = '';
 
-  if (cf === 'ALL') {
+  if (cf === 'ALL' || cf === 'PROTO_SPLIT' || cf === 'GT_SPLIT') {
     const globalTick = dir.towerPage || 0;
     const pinnedCount = 2;
-    const pagedSlots = 3;
-    const listClasses = classes.length ? classes : [{ key: 'ALL', name: 'ALL CARS', bar: '#141418', accent: '#e4e4e7', pillText: '#111', logo: '', count: drivers.length }];
+    const pagedSlots = (cf === 'ALL') ? 3 : 8;
+    const wantedKeys = cf === 'PROTO_SPLIT'
+      ? ['GTP', 'LMP2']
+      : (cf === 'GT_SPLIT' ? ['GTD PRO', 'GTD'] : null);
+    let listClasses = classes.length
+      ? (wantedKeys ? classes.filter(c => wantedKeys.includes(c.key)) : classes)
+      : [{ key: 'ALL', name: 'ALL CARS', bar: '#141418', accent: '#e4e4e7', pillText: '#111', logo: '', count: drivers.length }];
 
     for (const c of listClasses) {
       const members = c.key === 'ALL' ? drivers : drivers.filter(d => d.classKey === c.key);
@@ -940,6 +961,23 @@ function render(data) {
         </div>
         ${rowsHtml}`;
     }
+    secEl.innerHTML = html;
+  } else if (cf === 'GT_COMBINED') {
+    const members = drivers.filter(d => d.classKey === 'GTD PRO' || d.classKey === 'GTD');
+    const top3 = members.slice(0, 3);
+    const clsPages = Math.max(1, Math.ceil(Math.max(0, members.length - 3) / 17));
+    const curPage = (dir.towerPage || 0) % clsPages;
+    const startIdx = 3 + curPage * 17;
+    const field = members.slice(startIdx, startIdx + 17);
+    html = `
+      <div class="imsa-cls-bar gt-combined">
+        <img class="imsa-cls-logo" src="/assets/png/classes/gtd_pro.png" alt="GTD PRO" />
+        <div class="gt-comb-sep"></div>
+        <img class="imsa-cls-logo" src="/assets/png/classes/gtd.png" alt="GTD" />
+      </div>
+      ${top3.map(d => buildTowerRow(d, dir, true, '', true)).join('')}
+      ${(curPage > 0 && field.length > 0) ? '<div class="tower-pinned-divider" style="background:linear-gradient(90deg,#ef4444 0%,#22c55e 100%)"></div>' : ''}
+      ${field.map(d => buildTowerRow(d, dir, true, '', true)).join('')}`;
     secEl.innerHTML = html;
   } else {
     const cMeta = classes.find(x => x.key === cf) || { name: cf, bar: '#141418', accent: '#e4e4e7', pillText: '#111', logo: '' };
@@ -1063,9 +1101,11 @@ function render(data) {
     const seriesTagEl = document.querySelector('.bd-series-tag');
     const cInfo = bc !== 'ALL' ? classes.find(x => x.key === bc) : null;
     if (cInfo && cInfo.logo && dir.board !== 'TRACK') {
+      seriesTagEl.classList.remove('full-lockup');
       seriesTagEl.innerHTML = `<img src="${cInfo.logo}" alt="${cInfo.name}" style="height:46px;max-width:240px;object-fit:contain;display:block;" />`;
     } else {
-      seriesTagEl.innerHTML = `<img src="/assets/png/icons/imsa_invitational_logo.png" alt="IMSA Invitational" style="height:74px;max-width:250px;object-fit:contain;display:block;" />`;
+      seriesTagEl.classList.add('full-lockup');
+      seriesTagEl.innerHTML = `<img src="/assets/png/icons/imsa_invitational_logo.png" alt="IMSA Invitational" style="height:94px;max-width:280px;object-fit:contain;display:block;" />`;
     }
 
     const flClass = bc === 'ALL'

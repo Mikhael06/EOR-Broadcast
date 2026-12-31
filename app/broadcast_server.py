@@ -566,6 +566,27 @@ class BroadcastState:
                 "livery": {},
             })
 
+        # Compute combined GT (GTD PRO + GTD) overall demo positions & intervals
+        gt_demo = [x for x in drivers if x["classKey"] in ("GTD PRO", "GTD")]
+        gt_cum = 0.0
+        for gi, gx in enumerate(gt_demo):
+            gx["gtPos"] = gi + 1
+            gx["gtFL"] = (gi == 0)
+            if gx["badge"] == "out":
+                gx["gtInt"] = "OUT"
+                gx["gtGap"] = "OUT"
+                gx["gtIntSec"] = 0.0
+            elif gi == 0:
+                gx["gtInt"] = "LDR"
+                gx["gtGap"] = "LDR"
+                gx["gtIntSec"] = 0.0
+            else:
+                gstep = max(0.145, float(gx.get("classIntSec", 0.35) or 0.35))
+                gt_cum += gstep
+                gx["gtInt"] = f"-{gstep:.3f}"
+                gx["gtGap"] = f"-{gt_cum:.3f}"
+                gx["gtIntSec"] = round(gstep, 3)
+
         classes_out = []
         for ck in ("GTP", "LMP2", "GTD PRO", "GTD"):
             st = IMSA_CLASS_STYLES[ck]
@@ -651,6 +672,31 @@ class BroadcastState:
         live = self._safe_read_live() if self.directors[s]["sourceMode"] in ("AUTO", "LIVE") else None
         return self._tick_series(s, now, live)
 
+    @staticmethod
+    def _imsa_max_pages(cf: str, snap: Dict[str, Any]) -> int:
+        classes = snap.get("classes") or []
+        drivers = snap.get("drivers") or []
+        if cf == "ALL":
+            cls_pages = [
+                max(1, math.ceil(max(0, c["count"] - 2) / 3))
+                for c in classes
+                if c.get("count", 0) > 0
+            ]
+            return math.lcm(*cls_pages) if cls_pages else 1
+        if cf in ("PROTO_SPLIT", "GT_SPLIT"):
+            wanted = ("GTP", "LMP2") if cf == "PROTO_SPLIT" else ("GTD PRO", "GTD")
+            cls_pages = [
+                max(1, math.ceil(max(0, c["count"] - 2) / 8))
+                for c in classes
+                if c.get("key") in wanted and c.get("count", 0) > 0
+            ]
+            return math.lcm(*cls_pages) if cls_pages else 1
+        if cf == "GT_COMBINED":
+            cnt = sum(1 for x in drivers if x.get("classKey") in ("GTD PRO", "GTD"))
+            return max(1, math.ceil(max(0, cnt - 3) / 17))
+        cnt = sum(1 for x in drivers if x.get("classKey") == cf)
+        return max(1, math.ceil(max(0, cnt - 3) / 17))
+
     def _tick_series(self, series: str, now: float, live: Dict[str, Any] | None) -> Dict[str, Any]:
         d = self.directors[series]
         if live is not None and d["sourceMode"] in ("AUTO", "LIVE"):
@@ -663,19 +709,8 @@ class BroadcastState:
         with self.lock:
             d = self.directors[series]
             # Auto-page logic per series
-            if series == "imsa" and d.get("classFilter", "ALL") == "ALL":
-                # Independent per-class paging (P1-P2 pinned + 3 paged rows per class);
-                # use LCM of active class page counts so every class loops seamlessly with zero blank pages!
-                cls_pages = [
-                    max(1, math.ceil(max(0, c["count"] - 2) / 3))
-                    for c in (snap.get("classes") or [])
-                    if c.get("count", 0) > 0
-                ]
-                max_pages = math.lcm(*cls_pages) if cls_pages else 1
-            elif series == "imsa":
-                cf = d.get("classFilter", "ALL")
-                cnt = sum(1 for x in snap["drivers"] if x.get("classKey") == cf)
-                max_pages = max(1, math.ceil(max(0, cnt - 3) / 17))
+            if series == "imsa":
+                max_pages = self._imsa_max_pages(d.get("classFilter", "ALL"), snap)
             else:
                 total_drivers = len(snap["drivers"])
                 max_pages = max(1, math.ceil(max(0, total_drivers - 3) / 17))
@@ -763,17 +798,8 @@ class BroadcastState:
                 self._last_page_flip[s] = time.time()
             if "pageDelta" in body:
                 cur_snap = self.latest_payloads[s].get("sim", {})
-                if s == "imsa" and d.get("classFilter", "ALL") == "ALL":
-                    cls_pages = [
-                        max(1, math.ceil(max(0, c["count"] - 2) / 3))
-                        for c in (cur_snap.get("classes") or [])
-                        if c.get("count", 0) > 0
-                    ]
-                    max_pages = math.lcm(*cls_pages) if cls_pages else 1
-                elif s == "imsa":
-                    cf = d.get("classFilter", "ALL")
-                    cnt = sum(1 for x in cur_snap.get("drivers", []) if x.get("classKey") == cf)
-                    max_pages = max(1, math.ceil(max(0, cnt - 3) / 17))
+                if s == "imsa":
+                    max_pages = self._imsa_max_pages(d.get("classFilter", "ALL"), cur_snap)
                 else:
                     total_drivers = len(cur_snap.get("drivers", []))
                     max_pages = max(1, math.ceil(max(0, total_drivers - 3) / 17))
